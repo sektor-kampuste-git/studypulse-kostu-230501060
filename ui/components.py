@@ -276,7 +276,9 @@ def render_chat(history: list[dict]) -> None:
             else ""
         )
         st.markdown(
-            f'<div class="sp-bot">{html.escape(turn["a"])}<br>{tags}{extra}</div>',
+            f'<div class="sp-bot">{html.escape(turn["a"])}<br>{tags}{extra}'
+            + (f'<div class="sp-src">{html.escape(turn["meta"])}</div>' if turn.get("meta") else "")
+            + "</div>",
             unsafe_allow_html=True,
         )
 

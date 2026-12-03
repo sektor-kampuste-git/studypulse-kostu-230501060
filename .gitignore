@@ -21,3 +21,6 @@ data/uploads/
 .idea/
 .DS_Store
 Thumbs.db
+
+# Yerel izler (kişisel veri içerebilir, maskelenmiş olsa da repoya girmez)
+izler/

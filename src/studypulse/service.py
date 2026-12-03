@@ -29,6 +29,7 @@ from studypulse.features.report import TopicStat, attempt_payload, weak_topics
 from studypulse.features.verify import verify
 from studypulse.features.summary import summarize
 from studypulse.llm import LLMClient, StructuredResult
+from studypulse.privacy import redact
 from studypulse.rag import (
     Chunk,
     DocumentError,
@@ -242,10 +243,11 @@ class StudyService:
             if result is not None and result.value.found:
                 a = result.value
                 return AssistantReply(
-                    a.answer, [s.model_dump() for s in a.sources], a.explanation, general=False
+                    redact(a.answer), [s.model_dump() for s in a.sources],
+                    redact(a.explanation) if a.explanation else None, general=False,
                 )
         g = general_answer(self._client, question).value
-        return AssistantReply(g.answer, [], g.explanation, general=True, confident=g.confident)
+        return AssistantReply(redact(g.answer), [], g.explanation, general=True, confident=g.confident)
 
     def quiz(self, topic: str, count: int = 10, *, check: bool = True) -> StructuredResult[Quiz]:
         """10 soruluk kısa sınav; ``check`` açıkken doğrulama çağrısıyla denetlenir.

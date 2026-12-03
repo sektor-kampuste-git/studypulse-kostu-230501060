@@ -13,7 +13,6 @@ from studypulse.config import Settings
 from studypulse.llm.base import LLMResponse, Message, ProviderError
 
 TRANSIENT_STATUS = {408, 429, 500, 502, 503, 504}
-PRICE_PER_M = {"input": 0.25, "output": 1.50}  # gemini-3.1-flash-lite liste fiyatı (USD), log için
 log = logging.getLogger("studypulse.llm")
 
 
@@ -74,11 +73,7 @@ class OpenAICompatibleClient:
         usage = response.usage
         tin = getattr(usage, "prompt_tokens", 0) or 0
         tout = getattr(usage, "completion_tokens", 0) or 0
-        log.info(
-            "model=%s girdi=%d çıktı=%d süre=%.1fs tahmini=$%.5f",
-            self.model, tin, tout, time.perf_counter() - started,
-            tin / 1e6 * PRICE_PER_M["input"] + tout / 1e6 * PRICE_PER_M["output"],
-        )
+        log.info("model=%s girdi=%d çıktı=%d süre=%.1fs", self.model, tin, tout, time.perf_counter() - started)
         return LLMResponse(
             text=response.choices[0].message.content or "",
             model=response.model or self.model,

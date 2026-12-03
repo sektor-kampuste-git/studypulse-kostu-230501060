@@ -36,6 +36,7 @@ from studypulse.service import StudyService  # noqa: E402
 from studypulse.storage import EXAM_KINDS, WEEKDAYS, InMemoryRepository, today_tr  # noqa: E402
 from studypulse.storage.cache import CachingRepository  # noqa: E402
 from studypulse.storage.supabase_repo import SupabaseRepository  # noqa: E402
+from studypulse.tracing import TracingClient, trace_dir_from_env  # noqa: E402
 from ui.components import (  # noqa: E402
     CSS,
     course_color,
@@ -81,7 +82,8 @@ def _service(settings: Settings) -> StudyService:
         clients = [OpenAICompatibleClient(settings)]
         if settings.llm_fallback_model:
             clients.append(OpenAICompatibleClient(settings, model=settings.llm_fallback_model))
-        ss.service = StudyService(FallbackClient(clients), OpenAICompatibleEmbedder(settings))
+        ss.tracer = TracingClient(FallbackClient(clients), trace_dir_from_env())  # her işlem izlenir
+        ss.service = StudyService(ss.tracer, OpenAICompatibleEmbedder(settings))
     return ss.service
 
 
@@ -300,7 +302,7 @@ def run_action(action: str, topic: str, exam=None) -> None:
     """Seçilen eylemi çalıştırır ve çıktıyı oturuma koyar."""
     n = ss.get("output_n", 0) + 1
     label = doc.file if doc else (topic.strip() or "genel")
-    with st.spinner("Hazırlanıyor..."):
+    with st.spinner("Hazırlanıyor..."), ss.tracer.trace(action, topic):
         if action == "summary":
             result, _ = service.summarize(topic)
             data = result.value.model_dump(mode="json")
@@ -328,6 +330,7 @@ def run_action(action: str, topic: str, exam=None) -> None:
                               "topics": [t.model_dump(mode="json") for t in d.topics]} for d in days]}
             save("plan", f"Plan: {course_names.get(exam.course_id, '')} {exam.kind} · {doc.file}", data)
     ss.output, ss.output_n = (action, data, n), n
+    ss.output_trace = ss.tracer.last.summary()
 
 
 def repo_course(course_id: str):
@@ -404,6 +407,8 @@ def page_work() -> None:
 
     if "output" in ss:
         show_output()
+        if ss.get("output_trace"):
+            st.caption(f"Bu çıktı: {ss.output_trace}")
 
 
 # --- Asistan --------------------------------------------------------------------------
@@ -421,11 +426,12 @@ def page_assistant() -> None:
         question = st.text_input("Soru", max_chars=500, label_visibility="collapsed", placeholder="Bir şey sor…")
         if st.form_submit_button("Sor", type="primary") and question.strip():
             try:
-                with st.spinner("Düşünüyor..."):
+                with st.spinner("Düşünüyor..."), ss.tracer.trace("asistan", question):
                     reply = service.assistant(question)
                 note = "" if reply.confident else " (Bu cevaptan emin değilim; kontrol et.)"
                 history.append({"q": question, "a": reply.answer + note, "explanation": reply.explanation,
-                                "sources": reply.sources, "general": reply.general})
+                                "sources": reply.sources, "general": reply.general,
+                                "meta": ss.tracer.last.summary()})
                 st.rerun()
             except MODEL_ERRORS as err:
                 st.warning(str(err) or "Cevap üretilemedi, tekrar dene.")
@@ -471,7 +477,7 @@ def page_english() -> None:
     if key not in ss:
         if st.button("Soruları hazırla", type="primary"):
             try:
-                with st.spinner("Sorular hazırlanıyor..."):
+                with st.spinner("Sorular hazırlanıyor..."), ss.tracer.trace("ingilizce", level):
                     ss[key] = service.english_quiz(level, today).value
                 st.rerun()
             except MODEL_ERRORS as err:
