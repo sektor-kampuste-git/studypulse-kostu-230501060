@@ -88,3 +88,56 @@ class Quiz(BaseModel):
                 "şık uzunluklarını dengele"
             )
         return self
+
+
+class ChatAnswer(BaseModel):
+    """Sohbet cevabı. Notlarda cevap yoksa ``found`` False olur ve kaynak gerekmez."""
+
+    found: bool
+    answer: str = Field(min_length=1, max_length=1500)
+    sources: list[SourceRef] = Field(default_factory=list, max_length=6)
+    explanation: str | None = Field(default=None, max_length=350)
+
+    @model_validator(mode="after")
+    def _found_needs_sources(self) -> ChatAnswer:
+        """Notlardan gelen her cevap en az bir sayfaya dayanmalıdır."""
+        if self.found and not self.sources:
+            raise ValueError("notlardan verilen cevabın en az bir kaynağı olmalı")
+        return self
+
+
+class Flashcard(BaseModel):
+    """Bilgi kartı: ön yüz kavram/soru, arka yüz kısa tanım/cevap."""
+
+    front: str = Field(min_length=2, max_length=120)
+    back: str = Field(min_length=5, max_length=300)
+    source: SourceRef
+
+
+class FlashcardSet(BaseModel):
+    """Bir konu için bilgi kartı destesi; aynı ön yüz iki kez olamaz."""
+
+    topic: str = Field(min_length=1, max_length=120)
+    cards: list[Flashcard] = Field(min_length=3, max_length=20)
+
+    @model_validator(mode="after")
+    def _unique_fronts(self) -> FlashcardSet:
+        fronts = [c.front.strip().casefold() for c in self.cards]
+        if len(set(fronts)) != len(fronts):
+            raise ValueError("aynı kavram için iki kart var")
+        return self
+
+
+class Topic(BaseModel):
+    """Notlardaki bir konu ve geçtiği sayfalar."""
+
+    name: str = Field(min_length=2, max_length=80)
+    file: str = Field(min_length=1)
+    pages: list[int] = Field(min_length=1, max_length=40)
+    weight: int = Field(ge=1, le=3, description="1 = kısa, 3 = uzun/zor konu")
+
+
+class TopicList(BaseModel):
+    """Çalışma planı için konu listesi (notlardaki sırayla)."""
+
+    topics: list[Topic] = Field(min_length=2, max_length=15)

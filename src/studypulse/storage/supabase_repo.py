@@ -222,3 +222,17 @@ class SupabaseRepository:
             .data
         )
         return [SavedItem(r["id"], r["kind"], r["title"], r["payload"], r["created_at"]) for r in rows]
+
+    def list_chunks(self, course_id: str) -> list[Chunk]:
+        """Parçaların metni (vektörler indirilmez)."""
+        rows = (
+            self._db.table("chunks")
+            .select("id, file, page, content")
+            .eq("course_id", course_id)
+            .order("file")
+            .order("page")
+            .limit(1000)
+            .execute()
+            .data
+        )
+        return [Chunk(r["id"], r["file"], r["page"], r["content"]) for r in rows]

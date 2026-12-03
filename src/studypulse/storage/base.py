@@ -147,3 +147,7 @@ class Repository(Protocol):
     def list_items(self, course_id: str) -> list[SavedItem]:
         """Dersin kayıtlı çalışmaları, en yeniden eskiye."""
         ...
+
+    def list_chunks(self, course_id: str) -> list[Chunk]:
+        """Dersin bütün parçaları (vektörsüz), dosya ve sayfa sırasıyla."""
+        ...

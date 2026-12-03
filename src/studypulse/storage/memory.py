@@ -119,3 +119,8 @@ class InMemoryRepository:
     def list_items(self, course_id: str) -> list[SavedItem]:
         """En yeniden eskiye."""
         return list(self.items.get(course_id, []))
+
+    def list_chunks(self, course_id: str) -> list[Chunk]:
+        """Dosya ve sayfa sırasıyla parçalar."""
+        store = self.stores.get(course_id)
+        return sorted(store.chunks, key=lambda c: (c.file, c.page)) if store else []

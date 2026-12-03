@@ -10,7 +10,10 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from datetime import date
 
+from studypulse.features.chat import ask
 from studypulse.features.daily import FlameStatus, flame_status, pick_daily_questions
+from studypulse.features.flashcards import generate_flashcards
+from studypulse.features.plan import PlanDay, extract_topics, schedule
 from studypulse.features.question_bank import generate_question_bank, generate_topic_quiz
 from studypulse.features.summary import summarize
 from studypulse.llm import LLMClient, StructuredResult
@@ -23,7 +26,7 @@ from studypulse.rag import (
     chunk_pages,
     load_document,
 )
-from studypulse.schemas import Quiz, Summary
+from studypulse.schemas import ChatAnswer, FlashcardSet, Quiz, Summary, TopicList
 from studypulse.storage import Answer, Course, Repository, StoredQuestion
 from studypulse.storage.vector import CourseVectorStore
 
@@ -167,3 +170,25 @@ class StudyService:
     def summarize(self, topic: str = "") -> tuple[StructuredResult[Summary], list[SearchHit]]:
         """Yüklenen notlardan kaynak gösteren özet üretir."""
         return summarize(self._client, self._retriever, topic)
+
+    def ask(self, question: str) -> tuple[StructuredResult[ChatAnswer] | None, list[SearchHit]]:
+        """Notlara soru sorar; notlarda ilgili bölüm yoksa model çağrılmaz."""
+        return ask(self._client, self._retriever, question)
+
+    def flashcards(self, topic: str = "", count: int = 12) -> StructuredResult[FlashcardSet]:
+        """Bilgi kartı destesi üretir."""
+        return generate_flashcards(self._client, self._retriever, topic, count=count)
+
+    def study_plan(
+        self, repo: Repository, course: Course, today: date
+    ) -> tuple[StructuredResult[TopicList], list[PlanDay]]:
+        """Konuları modelle çıkarır, günlere kodla dağıtır.
+
+        Raises:
+            ValueError: Derste kaynak yoksa veya sınav geçmişse.
+        """
+        chunks = repo.list_chunks(course.id)
+        if not chunks:
+            raise ValueError("Plan için önce derse kaynak ekle.")
+        result = extract_topics(self._client, chunks)
+        return result, schedule(result.value.topics, today, course.exam_date)
