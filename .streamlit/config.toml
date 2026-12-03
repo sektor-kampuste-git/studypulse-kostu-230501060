@@ -1,0 +1,15 @@
+# Varsayılan Streamlit görünümünden uzaklaşmak için kendi paletimiz.
+# Kağıt/defter hissi: kırık beyaz zemin, mürekkep laciverti, tek vurgu rengi.
+[theme]
+base = "light"
+primaryColor = "#C2410C"
+backgroundColor = "#FAF7F2"
+secondaryBackgroundColor = "#F0EBE3"
+textColor = "#1F2937"
+font = "serif"
+
+[client]
+toolbarMode = "minimal"
+
+[browser]
+gatherUsageStats = false

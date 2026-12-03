@@ -1,0 +1,23 @@
+# Gizli bilgiler
+.env
+.env.*
+!.env.example
+.streamlit/secrets.toml
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.egg-info/
+.pytest_cache/
+
+# Kullanıcı yüklemeleri ve yerel veri
+data/uploads/
+*.sqlite3
+
+# Editör / işletim sistemi
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

@@ -1,0 +1,10 @@
+[project]
+name = "studypulse"
+version = "0.1.0"
+description = "Ders notlarından kaynak gösteren özet, kısa sınav ve çalışma planı üreten Türkçe asistan"
+requires-python = ">=3.11"
+license = { text = "MIT" }
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]

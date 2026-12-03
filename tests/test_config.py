@@ -1,0 +1,41 @@
+"""Ayar katmanı testleri. Ağ bağlantısı gerektirmez."""
+
+import pytest
+
+from studypulse.config import ConfigError, Settings
+
+VALID_ENV = {
+    "LLM_BASE_URL": "https://openrouter.ai/api/v1",
+    "LLM_API_KEY": "sk-test-123",
+    "LLM_MODEL": "google/gemini-2.5-flash",
+}
+
+
+def test_valid_env_loads_with_defaults():
+    settings = Settings.from_env(VALID_ENV)
+    assert settings.llm_model == "google/gemini-2.5-flash"
+    assert settings.llm_max_tokens == 1024
+
+
+def test_missing_variable_is_reported_by_name():
+    env = {k: v for k, v in VALID_ENV.items() if k != "LLM_MODEL"}
+    with pytest.raises(ConfigError, match="LLM_MODEL"):
+        Settings.from_env(env)
+
+
+def test_placeholder_key_is_rejected():
+    env = {**VALID_ENV, "LLM_API_KEY": "buraya-anahtarinizi-yazin"}
+    with pytest.raises(ConfigError):
+        Settings.from_env(env)
+
+
+def test_api_key_never_appears_in_repr():
+    settings = Settings.from_env(VALID_ENV)
+    assert "sk-test-123" not in repr(settings)
+    assert "sk-test-123" not in str(settings.model_dump())
+
+
+def test_max_tokens_out_of_range_is_rejected():
+    env = {**VALID_ENV, "LLM_MAX_TOKENS": "999999"}
+    with pytest.raises(ConfigError):
+        Settings.from_env(env)
