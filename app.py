@@ -307,7 +307,12 @@ def show_output() -> None:
         st.download_button("PDF olarak indir (yazdırılabilir Cornell sayfası)", data=cornell_to_pdf(note),
                            file_name="studypulse-cornell.pdf", mime="application/pdf")
     elif kind == "mindmap":
-        render_mind_map(data)
+        with st.container(border=True):
+            st.markdown(f'<div class="sp-panel">{html.escape(data["title"])}</div>'
+                        '<div class="sp-small">Zihin haritası pencerede açıldı; Materyallerim\'de de duruyor.</div>',
+                        unsafe_allow_html=True)
+            if st.button("Haritayı aç", type="primary", key=f"open-{data['item']}"):
+                material_dialog(data["item"])
 
 
 def record_once(run_key: str, quiz: Quiz, choices: list, doc_key: str | None, course_id: str | None = None) -> None:
@@ -405,8 +410,8 @@ def run_action(action: str, topic: str, exam=None) -> None:
             save("cornell", f"Cornell: {note.title}", data)
         elif action == "mindmap":
             mind_map = service.mind_map(topic).value
-            data = mind_map.model_dump(mode="json")
-            save("mindmap", f"Harita: {mind_map.center}", data)
+            title = f"Harita: {mind_map.center}"
+            data = {"item": save("mindmap", title, mind_map.model_dump(mode="json")).id, "title": title}
         else:  # plan
             _, days = service.study_plan(repo, repo_course(doc.course_id), exam, today, [doc.file])
             data = {"days": [{"day": d.day.isoformat(), "review": d.review,
@@ -416,7 +421,7 @@ def run_action(action: str, topic: str, exam=None) -> None:
     ss.output_trace = ss.tracer.last.summary()
     if action == "quiz":  # NotebookLM gibi: sınav ve kartlar pencerede açılır
         quiz_dialog(data["run"])
-    elif action == "flashcards":
+    elif action in ("flashcards", "mindmap"):
         material_dialog(data["item"])
 
 
@@ -632,7 +637,7 @@ def material_dialog(item_id: str) -> None:
         st.download_button("PDF olarak indir", data=cornell_to_pdf(CornellNote.model_validate(item.payload)),
                            file_name="studypulse-cornell.pdf", mime="application/pdf")
     elif item.kind == "mindmap":
-        render_mind_map(MindMap.model_validate(item.payload).model_dump(mode="json"))
+        render_mind_map(MindMap.model_validate(item.payload).model_dump(mode="json"), height=620)
     elif item.kind == "quiz":
         quiz = Quiz.model_validate(item.payload["quiz"])
         name = f"dlg_{item.id}_{ss.get(f'dlg_round_{item.id}', 0)}"

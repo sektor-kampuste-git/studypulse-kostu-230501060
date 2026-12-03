@@ -454,8 +454,9 @@ def render_cornell(note: dict) -> None:
 MINDMAP_HTML = """<!doctype html><html><head><meta charset="utf-8">
 <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;800&display=swap" rel="stylesheet">
 <style>
-body{margin:0;font-family:Manrope,sans-serif;color:#141A2B}
-#map{position:relative;display:flex;align-items:center;gap:36px;padding:10px 4px}
+body{margin:0;font-family:Manrope,sans-serif;color:#141A2B;overflow:hidden}
+#wrap{transform-origin:top left}
+#map{position:relative;display:flex;align-items:center;gap:36px;padding:10px 4px;width:1100px}
 svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible}
 .side{flex:1;display:flex;flex-direction:column;gap:14px;position:relative;z-index:1}
 .group{display:flex;align-items:center;gap:30px}
@@ -468,8 +469,8 @@ svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflo
 .left .kid{text-align:right}
 .src{display:block;font-size:10.5px;font-weight:600;opacity:.85;margin-top:2px}
 </style></head><body>
-<div id="map"><svg id="lines"></svg><div class="side left" id="L"></div>
-<div class="center" id="C"></div><div class="side right" id="R"></div></div>
+<div id="wrap"><div id="map"><svg id="lines"></svg><div class="side left" id="L"></div>
+<div class="center" id="C"></div><div class="side right" id="R"></div></div></div>
 <script>
 const data = __DATA__;
 const colors = ["#2747D9","#B4441A","#166534","#6B21A8","#8A5A00","#0F766E","#B42318"];
@@ -496,14 +497,24 @@ data.branches.forEach((b, i) => {
   (i < half ? $("R") : $("L")).append(group);
   links.push([$("C"), branch, color, 3]);
 });
+function fit() {
+  // Harita sabit genişlikte (1100 px) çizilir, sonra pencereye sığacak kadar küçültülür:
+  // kaydırmadan tamamı görünür.
+  const map = $("map"), wrap = $("wrap");
+  const scale = Math.min(1, window.innerWidth / map.offsetWidth, window.innerHeight / map.offsetHeight);
+  wrap.style.transform = "scale(" + scale + ")";
+}
 function draw() {
+  fit();
   const box = $("map").getBoundingClientRect(), svg = $("lines");
+  const scale = box.width / $("map").offsetWidth;
   svg.innerHTML = "";
   links.forEach(([a, b, color, w]) => {
     const ra = a.getBoundingClientRect(), rb = b.getBoundingClientRect();
     const right = rb.left > ra.left;
-    const x1 = (right ? ra.right : ra.left) - box.left, y1 = ra.top + ra.height / 2 - box.top;
-    const x2 = (right ? rb.left : rb.right) - box.left, y2 = rb.top + rb.height / 2 - box.top;
+    // ölçeklenmiş ekran koordinatlarını haritanın kendi (ölçeksiz) koordinatlarına çevir
+    const x1 = ((right ? ra.right : ra.left) - box.left) / scale, y1 = (ra.top + ra.height / 2 - box.top) / scale;
+    const x2 = ((right ? rb.left : rb.right) - box.left) / scale, y2 = (rb.top + rb.height / 2 - box.top) / scale;
     const mx = (x1 + x2) / 2;
     const p = document.createElementNS("http://www.w3.org/2000/svg", "path");
     p.setAttribute("d", `M${x1},${y1} C${mx},${y1} ${mx},${y2} ${x2},${y2}`);
@@ -516,18 +527,15 @@ draw(); window.addEventListener("resize", draw); document.fonts && document.font
 </script></body></html>"""
 
 
-def render_mind_map(mind_map: dict) -> None:
+def render_mind_map(mind_map: dict, height: int = 560) -> None:
     """Zihin haritası: merkez ortada, dallar iki yana, kavramlar dalların ucunda.
 
     Yerleşim CSS ile yapılır, bağlantı eğrileri tarayıcıda kutuların konumuna göre çizilir;
-    bu yüzden uzun metinler satır kaydırsa da çizgiler doğru yere bağlanır.
+    harita alana sığacak kadar küçültülür, böylece kaydırmadan tamamı görünür.
     """
     import streamlit.components.v1 as components
 
-    half = (len(mind_map["branches"]) + 1) // 2
-    sides = (mind_map["branches"][:half], mind_map["branches"][half:])
-    rows = max(sum(max(len(b["children"]), 2) for b in side) for side in sides)
-    components.html(MINDMAP_HTML.replace("__DATA__", _js_data(mind_map)), height=60 + rows * 40, scrolling=True)
+    components.html(MINDMAP_HTML.replace("__DATA__", _js_data(mind_map)), height=height)
 
 
 POMODORO_HTML = """<!doctype html><html><head><meta charset="utf-8">
