@@ -21,15 +21,20 @@ Ayrıntı: [`docs/kullanim_senaryosu.md`](docs/kullanim_senaryosu.md).
 ## Mimari
 
 ```
-Kullanıcı → Streamlit arayüzü (app.py)
+Kullanıcı → Streamlit arayüzü (app.py)  — yalnızca ekran
               │
               ▼
-        src/studypulse/  (iş mantığı, arayüzden bağımsız)
-          ├─ config.py      ortam değişkenlerinden ayarlar
-          ├─ llm/           sağlayıcıdan bağımsız istemci   (3. aşama)
-          ├─ rag/           parçalama, gömme, getirme      (4. aşama)
-          └─ features/      özet, quiz, planlayıcı          (4–5. aşama)
+        service.py  StudyService (arayüzün konuştuğu tek kapı)
+              │
+   ┌──────────┼─────────────────────────────┐
+   ▼          ▼                             ▼
+ rag/       features/summary.py           llm/
+ documents  getir → bağlam → modele sor   base.py        LLMClient arayüzü
+ embeddings → şema + atıf kontrolü        openai_compat  OpenRouter / Gemini / Groq / Ollama
+ store      → gerekirse yeniden dene      structured.py  JSON + doğrulama + sınırlı tekrar
 ```
+
+**Akış:** PDF sayfalara ayrılır → sayfa numarası korunarak parçalanır → `gemini-embedding-001` ile gömülür → bellek içi depoda tutulur. Özet isteğinde soruya en yakın 6 parça getirilir, model yalnızca bunları görür; her maddenin kaynağı şemayla zorunlu tutulur ve atıf yapılan sayfanın gerçekten getirilen parçalardan biri olduğu kodla doğrulanır.
 
 - **Sağlayıcıdan bağımsızlık:** `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL` ortam değişkenlerinden okunur; OpenRouter ve Gemini ile çalışacak şekilde tasarlandı.
 - **Model kademesi, önbellek, bütçe:** _(3–6. aşamalarda doldurulacak)_
@@ -68,7 +73,17 @@ pytest -q
 
 ## Güvenlik ve yönetişim
 
-_(7. aşamada doldurulacak: prompt injection savunmaları, yetki kısıtı, insan onayı noktası, EU AI Act risk sınıfı, KVKK notu, bilinen sınırlar.)_
+Şu ana kadar uygulananlar (tam bölüm 7. aşamada):
+
+| Risk | Savunma | Kod |
+|---|---|---|
+| Notların içine gizlenmiş talimat (prompt injection) | Notlar `<notlar>` etiketiyle veri olarak işaretlenir; sistem mesajı içindeki talimatlara uyulmamasını söyler | `features/summary.py` |
+| Uydurma kaynak | Atıf yapılan her dosya/sayfa, modele verilen parçalarla karşılaştırılır; uymazsa çıktı reddedilir | `check_citations` |
+| Model çıktısıyla HTML/script enjeksiyonu (XSS) | Model metni ekrana basılmadan önce `html.escape` ile kaçışlanır | `app.py` |
+| Aşırı büyük dosya / maliyet | 10 MB, 120 sayfa, 600 parça sınırı; modele en fazla 6 parça; en fazla 3 deneme | `rag/documents.py`, `llm/structured.py` |
+| Kişisel veri (KVKK) | Notlar yalnızca oturum belleğinde tutulur, diske/veritabanına yazılmaz; arayüzde kişisel veri yüklememe uyarısı | `rag/store.py`, `app.py` |
+
+_(EU AI Act risk sınıfı, insan onayı noktası ve model kartı 7. aşamada eklenecek.)_
 
 ## AI kullanımı
 
