@@ -14,6 +14,19 @@ Message = dict[str, str]
 """``{"role": "system" | "user" | "assistant", "content": "..."}`` biçiminde mesaj."""
 
 
+class ProviderError(RuntimeError):
+    """Sağlayıcı isteği başarısız oldu. ``transient`` ise (yoğunluk, zaman aşımı) başka
+    bir modelle ya da biraz sonra tekrar denemek mantıklıdır.
+
+    Mesaj kullanıcıya gösterilebilir; anahtar veya iç ayrıntı içermez.
+    """
+
+    def __init__(self, message: str, *, transient: bool, status: int | None = None) -> None:
+        super().__init__(message)
+        self.transient = transient
+        self.status = status
+
+
 @dataclass(frozen=True)
 class LLMResponse:
     """Tek bir model çağrısının sonucu ve maliyet hesabı için token sayıları."""

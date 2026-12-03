@@ -71,3 +71,9 @@ def test_invalid_url_error_names_the_variable():
 def test_quotes_and_spaces_in_env_values_are_tolerated():
     env = {**VALID_ENV, "LLM_MODEL": ' "gemini-3.1-flash-lite" '}
     assert Settings.from_env(env).llm_model == "gemini-3.1-flash-lite"
+
+
+def test_fallback_model_is_optional():
+    assert Settings.from_env(VALID_ENV).llm_fallback_model is None
+    env = {**VALID_ENV, "LLM_FALLBACK_MODEL": "gemini-3-flash-preview"}
+    assert Settings.from_env(env).llm_fallback_model == "gemini-3-flash-preview"

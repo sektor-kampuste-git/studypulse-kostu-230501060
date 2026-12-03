@@ -7,6 +7,7 @@ from typing import Protocol
 import numpy as np
 
 from studypulse.config import Settings
+from studypulse.llm.base import ProviderError
 
 
 class Embedder(Protocol):
@@ -37,10 +38,23 @@ class OpenAICompatibleEmbedder:
 
     def embed(self, texts: list[str]) -> np.ndarray:
         """Metinleri sağlayıcının sınırına uygun gruplar hâlinde gömer."""
+        import openai
+
         rows: list[list[float]] = []
         for i in range(0, len(texts), self.BATCH_SIZE):
             batch = texts[i : i + self.BATCH_SIZE]
-            response = self._client.embeddings.create(model=self._model, input=batch)
+            try:
+                response = self._client.embeddings.create(model=self._model, input=batch)
+            except openai.APIStatusError as err:
+                raise ProviderError(
+                    "Notlar işlenirken arama servisi yanıt vermedi; biraz sonra tekrar dene.",
+                    transient=err.status_code in {408, 429, 500, 502, 503, 504},
+                    status=err.status_code,
+                ) from err
+            except (openai.APIConnectionError, openai.APITimeoutError) as err:
+                raise ProviderError(
+                    "Arama servisine ulaşılamadı; bağlantını kontrol et.", transient=True
+                ) from err
             rows.extend(item.embedding for item in response.data)
             usage = getattr(response, "usage", None)
             self.tokens_used += getattr(usage, "total_tokens", 0) or 0

@@ -8,6 +8,7 @@ veri erişimi ``studypulse.storage`` içindedir. Çalıştırmak için: ``stream
 """
 
 import html
+import logging
 import sys
 from datetime import time, timedelta
 from pathlib import Path
@@ -24,7 +25,7 @@ from studypulse.config import ConfigError, Settings  # noqa: E402
 from studypulse.features.english import LEVELS  # noqa: E402
 from studypulse.features.export import summary_to_pdf  # noqa: E402
 from studypulse.features.summary import NotEnoughContextError  # noqa: E402
-from studypulse.llm import StructuredOutputError  # noqa: E402
+from studypulse.llm import FallbackClient, ProviderError, StructuredOutputError  # noqa: E402
 from studypulse.llm.openai_compat import OpenAICompatibleClient  # noqa: E402
 from studypulse.rag import OpenAICompatibleEmbedder  # noqa: E402
 from studypulse.schemas import GeneralAnswer, Quiz, Summary  # noqa: E402
@@ -50,7 +51,7 @@ load_dotenv()
 st.set_page_config(page_title="StudyPulse", layout="wide", initial_sidebar_state="expanded")
 st.markdown(CSS, unsafe_allow_html=True)
 ss = st.session_state
-MODEL_ERRORS = (StructuredOutputError, NotEnoughContextError, ValueError)
+MODEL_ERRORS = (StructuredOutputError, NotEnoughContextError, ValueError, ProviderError)
 MODES = {"Notlarım": "notes", "Metin yapıştır": "paste", "Genel bilgi": "general"}
 PAGES = [
     ("home", "Ana sayfa"), ("chat", "Sohbet"), ("summary", "Özet hazırla"),
@@ -68,9 +69,12 @@ def _settings() -> Settings:
 
 
 def _service(settings: Settings) -> StudyService:
-    """Her tarayıcı oturumuna ayrı hizmet."""
+    """Her tarayıcı oturumuna ayrı hizmet. Yedek model tanımlıysa birincil yoğunken ona geçilir."""
     if "service" not in ss:
-        ss.service = StudyService(OpenAICompatibleClient(settings), OpenAICompatibleEmbedder(settings))
+        clients = [OpenAICompatibleClient(settings)]
+        if settings.llm_fallback_model:
+            clients.append(OpenAICompatibleClient(settings, model=settings.llm_fallback_model))
+        ss.service = StudyService(FallbackClient(clients), OpenAICompatibleEmbedder(settings))
     return ss.service
 
 
@@ -597,8 +601,17 @@ with right:
     right_panel()
 with main:
     flash_messages()
-    {
+    page = {
         "home": page_home, "chat": page_chat, "summary": page_summary, "quiz": page_quiz,
         "cards": page_cards, "plan": page_plan, "sources": page_sources,
         "english": page_english, "saved": page_saved,
-    }.get(ss.get("page", "home"), page_home)()
+    }.get(ss.get("page", "home"), page_home)
+    try:
+        page()
+    except ProviderError as err:  # sayfalarda yakalanmayan servis hataları
+        st.warning(str(err))
+    except Exception as err:  # son güvenlik ağı: kullanıcıya kod yığını gösterme, konsola yaz
+        if type(err).__name__ in ("RerunException", "StopException"):
+            raise  # st.rerun / st.stop akış kontrolüdür, hata değil
+        logging.exception("Beklenmeyen hata")
+        st.error("Beklenmeyen bir hata oldu. Sayfayı yenileyip tekrar dene.")

@@ -49,7 +49,8 @@ Kullanıcı → Streamlit arayüzü (app.py)  — yalnızca ekran
 **Akış:** PDF sayfalara ayrılır → sayfa numarası korunarak parçalanır → `gemini-embedding-001` ile gömülür → bellek içi depoda tutulur. Özet isteğinde soruya en yakın 6 parça getirilir, model yalnızca bunları görür; her maddenin kaynağı şemayla zorunlu tutulur ve atıf yapılan sayfanın gerçekten getirilen parçalardan biri olduğu kodla doğrulanır.
 
 - **Sağlayıcıdan bağımsızlık:** `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL` ortam değişkenlerinden okunur; OpenRouter ve Gemini ile çalışacak şekilde tasarlandı.
-- **Model kademesi, önbellek, bütçe:** _(3–6. aşamalarda doldurulacak)_
+- **Model kademesi:** birincil `gemini-3.1-flash-lite` (ucuz, hızlı); yoğunlukta (429/5xx) yedek model otomatik denenir. Kalıcı hatalarda (401 vb.) yedek denenmez.
+- **Önbellek, bütçe:** _(7. aşamada doldurulacak)_
 
 ## Kurulum ve çalıştırma
 
@@ -110,6 +111,7 @@ _(EU AI Act risk sınıfı, insan onayı noktası ve model kartı 7. aşamada ek
 | 3 Ara 2026 | `gemini-flash-latest` takma adı 503 (sunucu meşgul) verdi | Takma ad en yeni modele yönlenir; yeni modeller ücretsiz katmanda sık yoğunlaşıyor | Sürümü sabitlenmiş modele geçildi |
 | 3 Ara 2026 | Model listesinde görünen `gemini-2.5-flash` 404 (bulunamadı) verdi | Emekliye ayrılan modeller bir süre listede kalabiliyor; asistanın önerdiği varsayılan model güncel değildi | Model seçimi `scripts/baglanti_testi.py` ile gerçek çağrıyla doğrulanıyor; varsayılan `gemini-3.1-flash-lite` yapıldı |
 | 3 Ara 2026 | Giriş ekranı açılırken `StreamlitValueAssignmentNotAllowedError` | Asistanın yazdığı kodda formun anahtarı (`"auth"`) ile oturum değişkeninin adı aynıydı; Streamlit form anahtarlarını salt okunur tutar. Günlük test formunda da aynı çakışma vardı | Oturum değişkenleri ve form anahtarları ayrı adlandırıldı (`auth_service`, `login_form`, `...-form`) |
+| 3 Ara 2026 | İngilizce soruları hazırlanırken Gemini 503 verdi ve site kod yığını gösterip çöktü | Sağlayıcı hataları yakalanmıyordu; ücretsiz katman yoğun saatlerde yanıt vermiyor | Hatalar Türkçe mesaja çevrildi (`ProviderError`); geçici hatada otomatik **yedek modele** geçiliyor (`LLM_FALLBACK_MODEL`, `FallbackClient`); sayfa düzeyinde son güvenlik ağı eklendi |
 
 ## Sınırlar
 

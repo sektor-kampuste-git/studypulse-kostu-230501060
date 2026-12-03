@@ -7,21 +7,25 @@ hangisinin kullanılacağına yalnızca ortam değişkenleri karar verir.
 from __future__ import annotations
 
 from studypulse.config import Settings
-from studypulse.llm.base import LLMResponse, Message
+from studypulse.llm.base import LLMResponse, Message, ProviderError
+
+TRANSIENT_STATUS = {408, 429, 500, 502, 503, 504}
 
 
 class OpenAICompatibleClient:
     """``LLMClient`` arayüzünün OpenAI SDK'sı ile gerçeklenmesi."""
 
-    def __init__(self, settings: Settings) -> None:
+    def __init__(self, settings: Settings, model: str | None = None) -> None:
         """İstemciyi ayarlardan kurar. Ağ bağlantısı ilk çağrıda açılır.
 
         Args:
             settings: ``Settings.from_env()`` ile okunmuş ayarlar.
+            model: Verilirse ``LLM_MODEL`` yerine bu model kullanılır (yedek model için).
         """
         from openai import OpenAI  # testlerin openai kurulu olmadan çalışabilmesi için
 
         self._settings = settings
+        self.model = model or settings.llm_model
         self._client = OpenAI(
             base_url=str(settings.llm_base_url),
             api_key=settings.llm_api_key.get_secret_value(),
@@ -32,7 +36,7 @@ class OpenAICompatibleClient:
     def complete(self, messages: list[Message], *, json_mode: bool = False) -> LLMResponse:
         """Mesajları sağlayıcıya gönderir; ``max_tokens`` sınırı her çağrıda uygulanır."""
         kwargs: dict = {
-            "model": self._settings.llm_model,
+            "model": self.model,
             "messages": messages,
             "max_tokens": self._settings.llm_max_tokens,
             "temperature": self._settings.llm_temperature,
@@ -40,11 +44,27 @@ class OpenAICompatibleClient:
         if json_mode:
             kwargs["response_format"] = {"type": "json_object"}
 
-        response = self._client.chat.completions.create(**kwargs)
+        import openai
+
+        try:
+            response = self._client.chat.completions.create(**kwargs)
+        except openai.APIStatusError as err:
+            transient = err.status_code in TRANSIENT_STATUS
+            text = (
+                "Yapay zekâ servisi şu an yoğun; biraz sonra tekrar dene."
+                if transient
+                else f"Yapay zekâ servisi isteği reddetti (kod {err.status_code})."
+            )
+            raise ProviderError(text, transient=transient, status=err.status_code) from err
+        except (openai.APIConnectionError, openai.APITimeoutError) as err:
+            raise ProviderError(
+                "Yapay zekâ servisine ulaşılamadı; bağlantını kontrol edip tekrar dene.",
+                transient=True,
+            ) from err
         usage = response.usage
         return LLMResponse(
             text=response.choices[0].message.content or "",
-            model=response.model or self._settings.llm_model,
+            model=response.model or self.model,
             input_tokens=getattr(usage, "prompt_tokens", 0) or 0,
             output_tokens=getattr(usage, "completion_tokens", 0) or 0,
         )
