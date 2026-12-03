@@ -2,19 +2,21 @@
 
 ![CI](https://github.com/sektor-kampuste-git/studypulse-kostu-230501060/actions/workflows/ci.yml/badge.svg)
 
-Üniversite öğrencileri için dönem boyu çalışma asistanı: ders notlarını (PDF/metin) yükle ya da sadece bir konu yaz; **hangi sayfadan geldiğini gösteren** özet, sohbet, test ve bilgi kartları al. Ders programın ve sınav takvimin hep yanında; her gün 10 İngilizce soruyla **alevi** söndürme.
+Üniversite öğrencileri için çalışma asistanı: PDF'ini yükle, **Kitaplığım**'da dursun; seç ve tek tıkla **sayfa kaynaklı** özet, sınav, bilgi kartı ya da sınav tarihine göre çalışma planı al. Asistana her şeyi sor. Haftalık ders programın ve sınav takvimin hep yanında; her gün 10 İngilizce soruyla **alevi** söndürme.
 
-| Özellik | Ne yapar | Kaynak |
-|---|---|---|
-| Sohbet | Notlarına soru sor; cevap sayfa etiketli. Notlarda yoksa uydurmaz | Notlarım · Metin yapıştır · Genel bilgi |
-| Özet hazırla | Madde madde özet, isteğe bağlı "daha anlaşılır anlatım"; PDF indir | Notlarım · Metin yapıştır |
-| Test hazırla | Konuya göre 10 soru, soru soru ilerler, açıklamalı sonuç | Hepsi |
-| Bilgi kartları | Kavram ↔ tanım kartları, çevir/ileri/geri | Hepsi |
-| Çalışma planı | Seçilen sınava kadar konuları günlere dağıtır (konular modelden, günler koddan) | Notlarım |
-| Ders programı · Sınav takvimi | Sağ panelde hep açık; vize/final/quiz için kalan gün | – |
-| İngilizce alevi | Seviye seç (A2–C1), günde 10 soru; bitirince alev yanar, gün kaçarsa söner | Genel bilgi |
+| Özellik | Ne yapar | Belge seçiliyken | Belgesiz |
+|---|---|---|---|
+| Kitaplığım | PDF/TXT yükle ya da metin yapıştır; ders adı gerekmez, kalıcı saklanır | – | – |
+| Özet hazırla | Madde madde, sayfa kaynaklı; "daha anlaşılır anlatım"; PDF indir | ✅ | – (özet her zaman kaynağa dayanır) |
+| Sınav hazırla | 10 soru, soru soru ilerler, açıklamalı sonuç | ✅ kaynaklı | ✅ genel bilgi |
+| Kart hazırla | Kavram ↔ tanım kartları | ✅ kaynaklı | ✅ genel bilgi |
+| Çalışma planı | Seçilen sınava kadar konuları günlere dağıtır (konular modelden, günler koddan) | ✅ | – |
+| Asistan | Her soruya cevap: önce seçili belgede arar (sayfa kaynaklı), yoksa genel bilgiyle | ✅ | ✅ |
+| Ders programı | Haftalık gün × saat tablosu, hücreye ders adı yazılır | – | – |
+| Sınav takvimi | Vize/final/quiz/sunum ve kalan gün | – | – |
+| İngilizce alevi | A2–C1, günde 10 soru; bitirince alev yanar, gün kaçarsa söner | – | genel bilgi |
 
-"Genel bilgi" ile üretilen her çıktı **"Genel bilgi · kontrol et"** etiketiyle gösterilir; sayfa kaynağı yoktur.
+Genel bilgiyle üretilen her çıktı **"Genel bilgi · kontrol et"** etiketiyle gösterilir; sayfa kaynağı yoktur.
 
 ## Bağlantılar ve durum
 
