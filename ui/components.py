@@ -40,6 +40,10 @@ CSS = """
 [class*="st-key-nav_"] button {justify-content: flex-start; border: 0; background: transparent;
     color: #2A3350; font-weight: 600; min-height: 42px;}
 [class*="st-key-nav_"] button:hover {background: #F2F5FE; color: #2747D9;}
+/* Materyallerim listesi: tek satır, sola yaslı, sığmayan başlık "…" ile kısalır */
+[class*="st-key-nav_mat"] button {min-height: 34px; padding: 4px 8px;}
+[class*="st-key-nav_mat"] button p {font-size: 13px; font-weight: 500; text-align: left;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%;}
 [class*="st-key-navon_"] button {justify-content: flex-start; border: 0; background: #EAEFFD;
     color: #2747D9; font-weight: 700; min-height: 42px;}
 

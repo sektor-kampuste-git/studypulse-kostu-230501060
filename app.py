@@ -754,16 +754,14 @@ def materials_panel() -> None:
             return
         for kind, label, group in groups:
             with st.expander(f"{label} · {len(group)}"):
-                for item in group[:PANEL_LIMIT]:
-                    title = short_title(item)
-                    with st.container(key=f"nav_mat{item.id.replace('-', '')[:16]}"):
-                        if st.button(title if len(title) <= 44 else title[:42] + "…", key=f"mat-{item.id}",
-                                     width="stretch", help=f"{item.title} · {when(item)}"):
-                            material_dialog(item.id)
-                if len(group) > PANEL_LIMIT and st.button(
-                        f"Tümünü gör ({len(group)})", key=f"more-{kind}", width="stretch"):
-                    ss.confirm_delete = False
-                    materials_manager(kind)
+                # 5'ten fazlaysa grup kendi içinde kaydırılır (sağda kaydırma çubuğu)
+                height = 210 if len(group) > PANEL_LIMIT else "content"
+                with st.container(height=height, border=False, key=f"matlist_{kind}"):
+                    for item in group:
+                        with st.container(key=f"nav_mat{item.id.replace('-', '')[:16]}"):
+                            if st.button(short_title(item), key=f"mat-{item.id}",
+                                         width="stretch", help=f"{item.title} · {when(item)}"):
+                                material_dialog(item.id)
         if st.button("Düzenle / sil", key="mat-manage", width="stretch"):
             ss.confirm_delete = False
             materials_manager()
