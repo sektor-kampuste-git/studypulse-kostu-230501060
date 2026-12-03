@@ -3,7 +3,7 @@
 import pytest
 from pydantic import ValidationError
 
-from studypulse.schemas import Quiz, QuizQuestion, Summary
+from studypulse.schemas import Quiz, QuizQuestion, SourceRef, Summary
 
 SRC = {"file": "hafta3.pdf", "page": 4}
 
@@ -49,13 +49,15 @@ def test_balanced_quiz_is_accepted():
     assert len(quiz.questions) == 4
 
 
-def test_summary_point_without_source_is_rejected():
-    data = {
-        "title": "Hafta 3",
-        "points": [{"text": "Kaynağı olmayan bir özet maddesi.", "sources": []}] * 3,
-    }
-    with pytest.raises(ValidationError):
-        Summary.model_validate(data)
+def test_mostly_uncited_summary_is_rejected_but_some_enrichment_is_allowed():
+    from studypulse.features.grounding import check_grounding
+
+    cited = [SourceRef(**SRC)]
+    allowed = {("hafta3.pdf", 4)}
+    assert check_grounding([cited, cited, []], allowed) is None  # 2/3 belgeden: kabul
+    assert "en az %60" in check_grounding([cited, [], []], allowed)  # 1/3: red
+    assert "olmayan sayfa" in check_grounding([[SourceRef(file="x.pdf", page=9)]], allowed)
+
 
 
 def test_summary_explanation_is_optional_and_length_limited():

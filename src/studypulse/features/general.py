@@ -1,6 +1,6 @@
 """Genel bilgi modu: notlar olmadan sohbet ve bilgi kartı.
 
-Bu moddaki her çıktı arayüzde "Genel bilgi · kontrol et" etiketiyle gösterilir; sayfa
+Bu moddaki her çıktı arayüzde "Model bilgisi · kontrol et" etiketiyle gösterilir; sayfa
 kaynağı yoktur. Model emin olmadığında bunu ``confident: false`` ile belirtmek zorundadır.
 """
 

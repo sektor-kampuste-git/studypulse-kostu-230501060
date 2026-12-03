@@ -1,21 +1,24 @@
 """Kaynak gösteren özet üretimi.
 
-Model yalnızca getirilen not parçalarını görür. Her özet maddesi en az bir kaynağa
-dayanmak zorundadır (şema) ve atıf yapılan her sayfa gerçekten modele verilen
-parçalardan biri olmalıdır (``check_citations``). Uydurma kaynak reddedilir.
+Model getirilen not parçalarını görür; maddelerin çoğu bunlara dayanır ve sayfa kaynağı
+gösterir, model konuyu açmak için kendi bilgisinden de madde ekleyebilir (kaynaksız,
+etiketli). Atıf yapılan her sayfa gerçekten modele verilen parçalardan biri olmalıdır;
+uydurma kaynak reddedilir (``check_citations``).
 """
 
 from __future__ import annotations
 
+from studypulse.features.grounding import ENRICH_RULES, check_grounding
 from studypulse.llm import LLMClient, StructuredResult, generate_structured
 from studypulse.rag import Retriever, SearchHit
 from studypulse.schemas import Summary
 
 SYSTEM_PROMPT = """Sen üniversite öğrencilerine ders notlarından özet çıkaran bir asistansın.
 Kurallar:
-1. "text" alanı: YALNIZCA <notlar> içindeki bilgiyi kullan, ama notu kopyalama;
-   kendi cümlelerinle, bir öğrencinin ilk okumada anlayacağı sadelikte yaz.
-2. Her maddeye bilginin geldiği dosya adını ve sayfa numarasını kaynak olarak ekle.
+1. "text" alanı: notu kopyalama; kendi cümlelerinle, bir öğrencinin ilk okumada
+   anlayacağı sadelikte yaz.
+2. {enrich}
+   Belgeye dayanan maddede "sources" alanına dosya adını ve sayfa numarasını yaz.
 3. "explanation" alanı (isteğe bağlı): kavram zor ise genel bilginle kısa bir
    açıklama, günlük hayattan benzetme veya sezgi ekle. Burada notlarla çelişen ya da
    sınav konusunu genişleten yeni bilgi (yeni formül, tarih, tanım) verme. Emin
@@ -25,7 +28,7 @@ Kurallar:
 5. Kapak sayfası, hazırlayan/öğretim üyesi adı, tarih, ders kodu, sayfa numarası, logo gibi
    ÜSTVERİLERİ asla sorma ya da özetleme; yalnızca dersin kavramlarını, tanımlarını,
    ilişkilerini ve uygulamalarını kullan.
-6. Türkçe yaz."""
+6. Türkçe yaz.""".format(enrich=ENRICH_RULES)
 
 GENERAL_QUERY = "dersin ana kavramları, tanımlar ve önemli noktalar"
 
@@ -41,19 +44,9 @@ def build_context(hits: list[SearchHit]) -> str:
 
 
 def check_citations(summary: Summary, hits: list[SearchHit]) -> str | None:
-    """Özette, modele verilmemiş bir dosya/sayfaya atıf varsa hata metni döndürür."""
+    """Uydurma atıf ya da belgeye yeterince dayanmayan özet varsa hata metni döndürür."""
     allowed = {(h.chunk.file, h.chunk.page) for h in hits}
-    invalid = sorted(
-        {
-            f"{src.file} s. {src.page}"
-            for point in summary.points
-            for src in point.sources
-            if (src.file, src.page) not in allowed
-        }
-    )
-    if invalid:
-        return "notlarda olmayan kaynaklara atıf var: " + ", ".join(invalid)
-    return None
+    return check_grounding((p.sources for p in summary.points), allowed)
 
 
 def summarize(
