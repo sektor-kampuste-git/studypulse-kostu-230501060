@@ -60,3 +60,14 @@ def test_database_is_optional_and_detected():
     settings = Settings.from_env(env)
     assert settings.database_enabled
     assert "sb_publishable_x" not in repr(settings)
+
+
+def test_invalid_url_error_names_the_variable():
+    env = {**VALID_ENV, "SUPABASE_URL": "abc.supabase.co", "SUPABASE_KEY": "k"}
+    with pytest.raises(ConfigError, match="SUPABASE_URL"):
+        Settings.from_env(env)
+
+
+def test_quotes_and_spaces_in_env_values_are_tolerated():
+    env = {**VALID_ENV, "LLM_MODEL": ' "gemini-3.1-flash-lite" '}
+    assert Settings.from_env(env).llm_model == "gemini-3.1-flash-lite"

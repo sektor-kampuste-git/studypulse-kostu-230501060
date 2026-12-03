@@ -90,9 +90,13 @@ class Settings(BaseModel):
             "supabase_key": source.get("SUPABASE_KEY"),
         }
         raw.update({k: v for k, v in optional.items() if v})
+        # .env'de yanlışlıkla bırakılan boşluk ve tırnakları temizle
+        raw = {k: v.strip().strip('"').strip("'") if isinstance(v, str) else v for k, v in raw.items()}
         if missing:
             raise ConfigError(f"Eksik ortam değişkenleri: {', '.join(missing)}")
         try:
             return cls(**raw)
         except ValidationError as exc:
-            raise ConfigError(f"Geçersiz ayar: {exc.errors()[0]['msg']}") from exc
+            err = exc.errors()[0]
+            field = str(err["loc"][0]).upper() if err["loc"] else "?"
+            raise ConfigError(f"{field} geçersiz ({err['msg']})") from exc
