@@ -178,6 +178,7 @@ Ajanın hataları ve düzeltmeleri:
 
 | Tarih | Ne oldu | Neden | Düzeltme |
 |---|---|---|---|
+| 3 Ara 2026 | Sınav hazırlamak 140 sn sürdü; kartlar bazen 15-20 sn | İz kaydı (`scripts/iz_goster.py --ayrinti`) gösterdi: eski düzende yedek model `gemini-3-flash-preview` çağrı başına 70-135 sn yanıt verdi ve şemaya uymayan çıktı 3 kez yeniden denendi. Groq'a geçince tek kart isteği yine 17 sn sürdü: ücretsiz katmanın dakikada 8K token sınırına art arda işlemlerde takılınca OpenAI SDK'sı 429'u sessizce bekleyerek tekrar deniyordu | Ana model Groq (sınav ~3-9 sn); yedek varsa SDK beklemiyor, istek hemen diğer sağlayıcıya geçiyor; her yeniden denemenin nedeni artık izde görünüyor; kart sayısı 12 → 10. Kalan risk README "Sınırlar"da |
 | 3 Ara 2026 | README'de "arayüzde yapay zekâ bildirimi ve kişisel veri uyarısı var" yazıyordu ama arayüzde ikisi de yoktu | Ajan yönetişim bölümünü yazarken planlananı yapılmış gibi yazdı; hocanın belgeleri satır satır karşılaştırılırken fark edildi | Bildirim (giriş ekranı, sol panel, her çıktının altı), yükleme uyarısı ve 18 yaş onayı eklendi; README iddiaları koda göre yeniden kontrol edildi |
 | 3 Ara 2026 | `0feac9b` ("feat(db): sınav takvimi…") commit'i, başlığıyla ilgisiz 5 dosya silmiş görünüyor (`daily.py`, `question_bank.py` ve testleri) | Silme kararı bir önceki `472b98f` ("refactor!: … ders başına günlük test kaldırıldı") commit'ine aitti; ajan iki commit'i art arda hazırlarken silinen dosyaları yanlış commit'e ekledi. Kod kaybı yok: silinen özellik bilinçli olarak kaldırılmıştı, testler geçiyor | Paylaşılan `main` geçmişi yeniden yazılmadı (force push yok), durum burada belgelendi. Ajan artık her commit öncesi `git status` / `git diff --cached --stat` ile içeriği commit başlığıyla karşılaştırıyor |
 | 3 Ara 2026 | `gemini-flash-latest` takma adı 503 (sunucu meşgul) verdi | Takma ad en yeni modele yönlenir; yeni modeller ücretsiz katmanda sık yoğunlaşıyor | Sürümü sabitlenmiş modele geçildi |
@@ -198,7 +199,8 @@ Ajanın hataları ve düzeltmeleri:
 | Girişsiz mod | Veriler yalnızca o sekmede, yenilenince silinir |
 | E-posta onayı kapalı | Prototip kolaylığı; yayında açılmalı |
 | 18 yaş kontrolü beyana dayalı | Kimlik doğrulaması yok; girişsiz modda sorulmaz |
-| Doğrulama çağrısı sınavı ~3-5 sn uzatır ve maliyeti ~%40 artırır | Yanlış cevap anahtarı riskine karşı bilinçli tercih |
+| Doğrulama arka planda çalışır (sınav beklemez) ama maliyeti ~%40 artırır | Yanlış cevap anahtarı riskine karşı bilinçli tercih |
+| Groq ücretsiz katmanı: dakikada 8K token, günde 200K token | Art arda çok işlemde istek Gemini'ye geçer (daha yavaş); ücretli Groq katmanında sınır dakikada 250K |
 | İz kayıtları Streamlit Cloud'da kalıcı değil | Sunucu yeniden başlayınca silinir; uzun süreli izleme için Langfuse gibi bir servis gerekir |
 | Streamlit Community Cloud uykusu | Uzun süre ziyaret edilmeyen uygulama uyur; ilk açılış ~30-60 sn (ölçülecek) |
 
