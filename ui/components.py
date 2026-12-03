@@ -24,6 +24,9 @@ CSS = """
 .stApp h1, .stApp h2, .stApp h3, .stApp h4, .stApp li,
 .stApp [data-testid="stMarkdownContainer"] {font-family: 'Manrope', sans-serif;}
 .block-container {max-width: 1320px; padding-top: 1.6rem;}
+/* Tıklamadan sonra sayfa yeniden çizilirken içerik soluklaşmasın */
+[data-stale="true"], .stale-element, [data-testid="stElementContainer"][data-stale] {
+    opacity: 1 !important; transition: none !important;}
 [data-testid="stSidebar"] {background: #FFFFFF; border-right: 1px solid #E2E6EF;}
 [data-testid="stSidebar"] .block-container, [data-testid="stSidebarUserContent"] {padding-top: 1rem;}
 

@@ -34,6 +34,7 @@ from studypulse.rag import OpenAICompatibleEmbedder  # noqa: E402
 from studypulse.schemas import Quiz, Summary  # noqa: E402
 from studypulse.service import StudyService  # noqa: E402
 from studypulse.storage import EXAM_KINDS, WEEKDAYS, InMemoryRepository, today_tr  # noqa: E402
+from studypulse.storage.cache import CachingRepository  # noqa: E402
 from studypulse.storage.supabase_repo import SupabaseRepository  # noqa: E402
 from ui.components import (  # noqa: E402
     CSS,
@@ -51,6 +52,7 @@ from ui.components import (  # noqa: E402
 )
 
 load_dotenv()
+logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(message)s")  # token/süre/maliyet logu
 st.set_page_config(page_title="StudyPulse", layout="wide", initial_sidebar_state="expanded")
 st.markdown(CSS, unsafe_allow_html=True)
 ss = st.session_state
@@ -95,7 +97,11 @@ except (ConfigError, AuthError) as err:
 
 today = today_tr()
 if auth and auth.user:
-    repo = SupabaseRepository(auth.client)
+    # Okumalar oturumda önbelleğe alınır: tıklamalar veritabanı gecikmesi olmadan çizilir.
+    if ss.get("repo_user") != auth.user.id:
+        ss.repo = CachingRepository(SupabaseRepository(auth.client))
+        ss.repo_user = auth.user.id
+    repo = ss.repo
 elif ss.get("guest"):
     repo = ss.setdefault("guest_repo", InMemoryRepository())  # girişsiz deneme: yalnızca bu sekme
 else:
