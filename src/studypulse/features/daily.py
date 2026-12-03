@@ -100,3 +100,10 @@ def flame_status(course: Course, results: list[DailyResult], today: date) -> Fla
         state = FlameState.OUT
 
     return FlameStatus(state, streak, days_left, completed_days, total_days, completed_today)
+
+
+def recent_accuracy(results: list[DailyResult], last: int = 4) -> int | None:
+    """Son ``last`` günlük testteki doğru yüzdesi; hiç test yoksa None."""
+    recent = sorted(results, key=lambda r: r.day)[-last:]
+    total = sum(r.total for r in recent)
+    return round(100 * sum(r.correct for r in recent) / total) if total else None

@@ -70,3 +70,11 @@ def test_flame_is_finished_on_exam_day():
     status = flame_status(COURSE, done(*range(7)), COURSE.exam_date)
     assert status.state is FlameState.FINISHED
     assert status.completed_days == 7 == status.total_days
+
+
+def test_recent_accuracy_uses_last_tests_only():
+    from studypulse.features.daily import recent_accuracy
+
+    results = [DailyResult(D0 + timedelta(days=i), 10, c) for i, c in enumerate([0, 10, 5, 5, 10])]
+    assert recent_accuracy(results, last=4) == 75
+    assert recent_accuracy([]) is None

@@ -1,12 +1,12 @@
-# Varsayılan Streamlit görünümünden uzaklaşmak için kendi paletimiz.
-# Kağıt/defter hissi: kırık beyaz zemin, mürekkep laciverti, tek vurgu rengi.
+# "Kampüs" teması: açık gri zemin, beyaz kartlar, kobalt mavi vurgu, turuncu alev.
+# Renk ve yazı tipi ayrıntıları ui/components.py içindeki CSS'tedir.
 [theme]
 base = "light"
-primaryColor = "#C2410C"
-backgroundColor = "#FAF7F2"
-secondaryBackgroundColor = "#F0EBE3"
-textColor = "#1F2937"
-font = "serif"
+primaryColor = "#2747D9"
+backgroundColor = "#F4F6FA"
+secondaryBackgroundColor = "#FFFFFF"
+textColor = "#141A2B"
+font = "sans-serif"
 
 [client]
 toolbarMode = "minimal"

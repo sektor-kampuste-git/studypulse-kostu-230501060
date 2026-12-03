@@ -1,4 +1,7 @@
-"""Tekrar kullanılan arayüz parçaları. İş mantığı içermez; yalnızca çizer."""
+"""Tekrar kullanılan arayüz parçaları ("Kampüs" tasarımı). İş mantığı içermez; yalnızca çizer.
+
+Model veya kullanıcıdan gelen her metin HTML'e konmadan önce ``html.escape`` ile kaçışlanır.
+"""
 
 from __future__ import annotations
 
@@ -10,39 +13,66 @@ import streamlit as st
 from studypulse.features.daily import FlameState, FlameStatus
 from studypulse.schemas import QuizQuestion
 
-ACCENT, MUTED, LINE = "#C2410C", "#B9AFA3", "#E7E0D6"
+BLUE, FLAME, INK, MUTED, LINE = "#2747D9", "#F06A2A", "#141A2B", "#5A6275", "#E2E6EF"
 
 CSS = """
 <style>
-  .block-container {max-width: 1100px; padding-top: 2.2rem;}
-  .sp-point {padding: .65rem 0; border-bottom: 1px solid #E7E0D6;}
-  .sp-src {display:inline-block; margin-top:.3rem; padding:.05rem .5rem;
-           border:1px solid #D6CCBE; border-radius:3px; font-size:.78rem;
-           color:#6B5E4F; font-family: ui-monospace, monospace;}
-  .sp-muted {color:#7A7068; font-size:.85rem;}
-  .sp-extra {margin-top:.5rem; padding:.45rem .7rem; background:#F0EBE3;
-             border-left:3px solid #C2410C; font-size:.92rem; color:#3F3A35;}
-  .sp-tag {font-size:.72rem; letter-spacing:.03em; text-transform:uppercase; color:#9A4A1E;}
-  .sp-flame {display:flex; gap:1.1rem; align-items:center;}
-  .sp-streak {font-size:2.6rem; line-height:1; font-weight:600; color:#1F2937;}
-  .sp-days {display:flex; gap:4px; flex-wrap:wrap; margin-top:.6rem;}
-  .sp-day {width:18px; height:18px; border-radius:3px; border:1px solid #E7E0D6;}
-  .sp-ok {color:#166534;} .sp-bad {color:#9A3412;}
+@import url('https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap');
+.stApp, .stApp p, .stApp label, .stApp button, .stApp input, .stApp textarea,
+.stApp h1, .stApp h2, .stApp h3, .stApp h4, .stApp li,
+.stApp [data-testid="stMarkdownContainer"] {font-family: 'Manrope', sans-serif;}
+.block-container {max-width: 1120px; padding-top: 1.2rem;}
+[data-testid="stSidebar"], [data-testid="stSidebarCollapsedControl"] {display: none;}
+
+.sp-brand {font-size: 22px; font-weight: 800; letter-spacing: -0.02em; color: #141A2B; padding-top: 6px;}
+.sp-brand span {color: #2747D9;}
+
+.stTabs [data-baseweb="tab-list"] {gap: 8px; border-bottom: 1px solid #E2E6EF;}
+.stTabs [data-baseweb="tab"] {height: 52px; font-weight: 600; font-size: 15px; color: #5A6275;}
+.stTabs [aria-selected="true"] {color: #141A2B;}
+
+.sp-card {background: #FFFFFF; border: 1px solid #E2E6EF; border-radius: 14px; padding: 18px 22px;}
+.sp-stats {display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px;}
+@media (max-width: 700px) {.sp-stats {grid-template-columns: 1fr;}}
+.sp-stat {display: flex; gap: 14px; align-items: center;}
+.sp-big {font-size: 30px; font-weight: 800; line-height: 1; color: #141A2B;}
+.sp-small {font-size: 13px; color: #5A6275; margin-top: 4px;}
+.sp-days {display: grid; grid-template-columns: repeat(auto-fit, minmax(30px, 1fr)); gap: 6px; margin: 16px 0 6px;}
+.sp-day {height: 34px; border-radius: 8px; display: flex; align-items: center; justify-content: center;
+         font-size: 12px; font-weight: 700;}
+.sp-pill {display: inline-block; font-size: 13px; font-weight: 700; color: #2747D9; background: #EAEFFD;
+          padding: 6px 10px; border-radius: 999px;}
+.sp-q {font-size: 23px; font-weight: 700; line-height: 1.35; letter-spacing: -0.01em; color: #141A2B; margin: 12px 0 4px;}
+.sp-src {display: inline-block; font-size: 12px; color: #5A6275;}
+.sp-row {display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;}
+
+[class*="st-key-opts_"] button {min-height: 56px; justify-content: flex-start; text-align: left;
+    border: 2px solid #E2E6EF; border-radius: 12px; background: #FFFFFF; color: #141A2B; font-weight: 500;}
+[class*="st-key-opts_"] button:hover {border-color: #2747D9; background: #F2F5FE; color: #141A2B;}
+[class*="st-key-opts_"] button p {font-size: 15px;}
+
+.sp-point {padding: 12px 0; border-bottom: 1px solid #E2E6EF; color: #141A2B;}
+.sp-tag {display: inline-block; font-size: 12px; color: #5A6275; border: 1px solid #D5DBE7;
+         border-radius: 6px; padding: 1px 8px; margin: 6px 6px 0 0;}
+.sp-extra {margin-top: 8px; padding: 10px 12px; background: #F2F5FE; border-radius: 10px; font-size: 14px; color: #2A3350;}
+.sp-extra b {display: block; font-size: 12px; color: #2747D9; margin-bottom: 2px;}
+.sp-muted {color: #5A6275; font-size: 13px;}
+.sp-ok {color: #166534; font-weight: 700;} .sp-bad {color: #B42318; font-weight: 700;}
 </style>
 """
 
 STATE_TEXT = {
-    FlameState.NOT_STARTED: "Takvim henüz başlamadı.",
-    FlameState.BURNING: "Bugünün testi tamam. Alev yanıyor.",
-    FlameState.WAITING: "Alevin bugün sönmemesi için günlük testi çöz.",
-    FlameState.OUT: "Bir gün kaçtı, alev söndü. Bugün çözersen yeniden yanar.",
-    FlameState.FINISHED: "Sınav günü geldi. Başarılar!",
+    FlameState.NOT_STARTED: "takvim henüz başlamadı",
+    FlameState.BURNING: "bugünün testi tamam",
+    FlameState.WAITING: "bugün henüz çözülmedi",
+    FlameState.OUT: "bir gün kaçtı, alev söndü",
+    FlameState.FINISHED: "sınav günü geldi",
 }
 
 
-def flame_svg(lit: bool, size: int = 64) -> str:
+def flame_svg(lit: bool, size: int = 48) -> str:
     """Basit, el çizimi bir alev (emoji yerine)."""
-    outer, inner = (ACCENT, "#F59E0B") if lit else (MUTED, "#D6CCBE")
+    outer, inner = (FLAME, "#FFC48A") if lit else ("#C3C9D6", "#E3E7EF")
     return (
         f'<svg width="{size}" height="{size}" viewBox="0 0 64 64" aria-hidden="true">'
         f'<path d="M32 4c4 12 18 18 18 34a18 18 0 0 1-36 0c0-9 5-14 8-18 1 6 4 9 7 10'
@@ -52,47 +82,80 @@ def flame_svg(lit: bool, size: int = 64) -> str:
     )
 
 
-def render_flame(status: FlameStatus, start: date, done_days: set[date], today: date) -> None:
-    """Alev, seri sayısı ve sınava kadar her günü gösteren şerit."""
+def render_brand() -> None:
+    """Sol üstteki logo yazısı."""
+    st.markdown('<div class="sp-brand">Study<span>Pulse</span></div>', unsafe_allow_html=True)
+
+
+def render_today_header(
+    status: FlameStatus,
+    start: date,
+    exam: date,
+    done_days: set[date],
+    today: date,
+    accuracy: int | None,
+) -> None:
+    """Üç istatistik kartı (seri, kalan gün, doğru oranı) ve numaralı gün şeridi."""
     lit = status.state is FlameState.BURNING or (
         status.state is FlameState.WAITING and status.streak > 0
     )
+    acc = f"%{accuracy}" if accuracy is not None else "—"
     cells = []
     for i in range(status.total_days):
         day = start + timedelta(days=i)
-        color = ACCENT if day in done_days else ("#FFFFFF" if day >= today else "#EDE6DC")
-        ring = f"box-shadow:0 0 0 2px {ACCENT}55;" if day == today else ""
-        cells.append(
-            f'<div class="sp-day" title="{day:%d.%m}" style="background:{color};{ring}"></div>'
-        )
+        if day in done_days:
+            style = f"background:{FLAME};color:#FFFFFF"
+        elif day == today:
+            style = f"background:#FFFFFF;color:{INK};box-shadow:inset 0 0 0 2px {FLAME}"
+        elif day < today:
+            style = "background:#F6E3DB;color:#9A3412"
+        else:
+            style = f"background:#E8ECF4;color:{MUTED}"
+        cells.append(f'<div class="sp-day" title="{day:%d.%m}" style="{style}">{i + 1}</div>')
     st.markdown(
-        f'<div class="sp-flame">{flame_svg(lit)}<div>'
-        f'<div class="sp-streak">{status.streak} gün</div>'
-        f'<div class="sp-muted">{html.escape(STATE_TEXT[status.state])}<br>'
-        f"Sınava {max(status.days_left, 0)} gün · {status.completed_days}/{status.total_days} "
-        f'gün tamamlandı</div></div></div><div class="sp-days">{"".join(cells)}</div>',
+        f"""<div class="sp-stats">
+  <div class="sp-card sp-stat">{flame_svg(lit)}<div><div class="sp-big">{status.streak} gün</div>
+    <div class="sp-small">Seri · {STATE_TEXT[status.state]}</div></div></div>
+  <div class="sp-card"><div class="sp-big">{max(status.days_left, 0)}</div>
+    <div class="sp-small">gün kaldı · sınav {exam:%d.%m.%Y}</div></div>
+  <div class="sp-card"><div class="sp-big">{acc}</div>
+    <div class="sp-small">son testlerde doğru oranı</div></div>
+</div><div class="sp-days">{"".join(cells)}</div>""",
         unsafe_allow_html=True,
     )
 
 
-def render_question_form(key: str, questions: list[QuizQuestion]) -> list[int | None] | None:
-    """Soruları form olarak çizer; gönderilince seçilen şıkların listesini döndürür."""
-    with st.form(key):
-        choices: list[int | None] = []
-        for i, q in enumerate(questions, start=1):
-            st.markdown(f"**{i}. {html.escape(q.question)}**")
-            choices.append(
-                st.radio(
-                    f"Soru {i}",
-                    options=list(range(4)),
-                    format_func=lambda j, q=q: f"{'ABCD'[j]}) {q.options[j]}",
-                    index=None,
-                    key=f"{key}-{i}",
-                    label_visibility="collapsed",
-                )
-            )
-        submitted = st.form_submit_button("Testi bitir", type="primary")
-    return choices if submitted else None
+def quiz_stepper(name: str, label: str, questions: list[QuizQuestion]) -> list[int] | None:
+    """Soruları tek tek gösterir; şıkka tıklanınca sonraki soruya geçer.
+
+    Bütün sorular cevaplanınca seçilen şıkların listesini döndürür, o zamana kadar None.
+    İlerleme ``st.session_state[name]`` içinde tutulur.
+    """
+    progress = st.session_state.setdefault(name, {"i": 0, "answers": []})
+    i = progress["i"]
+    if i >= len(questions):
+        return list(progress["answers"])
+
+    q = questions[i]
+    with st.container(border=True):
+        st.markdown(
+            f'<div class="sp-row"><span class="sp-pill">{html.escape(label)} · {i + 1} / '
+            f'{len(questions)}</span><span class="sp-src">Kaynak: {html.escape(q.source.file)} · '
+            f's. {q.source.page}</span></div><div class="sp-q">{html.escape(q.question)}</div>',
+            unsafe_allow_html=True,
+        )
+        with st.container(key=f"opts_{name}"):
+            cols = st.columns(2)
+            for j, option in enumerate(q.options):
+                with cols[j % 2]:
+                    if st.button(
+                        f"**{'ABCD'[j]}**  {option}", key=f"{name}-{i}-{j}", width="stretch"
+                    ):
+                        progress["answers"].append(j)
+                        progress["i"] += 1
+                        st.rerun()
+        st.progress(i / len(questions))
+    return None
 
 
 def render_results(questions: list[QuizQuestion], choices: list[int | None]) -> int:
@@ -102,11 +165,11 @@ def render_results(questions: list[QuizQuestion], choices: list[int | None]) -> 
         ok = chosen == q.correct_index
         correct += ok
         mark = '<span class="sp-ok">Doğru</span>' if ok else '<span class="sp-bad">Yanlış</span>'
-        answer = html.escape(q.options[q.correct_index])
         st.markdown(
-            f'<div class="sp-point"><b>{i}.</b> {mark} · Doğru cevap: {answer}<br>'
+            f'<div class="sp-point"><b>{i}. {html.escape(q.question)}</b><br>{mark} · '
+            f"Doğru cevap: {html.escape(q.options[q.correct_index])}<br>"
             f'<span class="sp-muted">{html.escape(q.explanation)}</span><br>'
-            f'<span class="sp-src">{html.escape(q.source.file)} · s. {q.source.page}</span></div>',
+            f'<span class="sp-tag">{html.escape(q.source.file)} · s. {q.source.page}</span></div>',
             unsafe_allow_html=True,
         )
     return correct
