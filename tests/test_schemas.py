@@ -56,3 +56,11 @@ def test_summary_point_without_source_is_rejected():
     }
     with pytest.raises(ValidationError):
         Summary.model_validate(data)
+
+
+def test_summary_explanation_is_optional_and_length_limited():
+    point = {"text": "IaaS altyapıyı hizmet olarak sunar.", "sources": [SRC]}
+    Summary.model_validate({"title": "T", "points": [point] * 3})
+    too_long = {**point, "explanation": "x" * 400}
+    with pytest.raises(ValidationError):
+        Summary.model_validate({"title": "T", "points": [too_long] * 3})

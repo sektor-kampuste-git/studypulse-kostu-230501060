@@ -33,6 +33,9 @@ st.markdown(
                border:1px solid #D6CCBE; border-radius:3px; font-size:.78rem;
                color:#6B5E4F; font-family: ui-monospace, monospace;}
       .sp-muted {color:#7A7068; font-size:.85rem;}
+      .sp-extra {margin-top:.5rem; padding:.45rem .7rem; background:#F0EBE3;
+                 border-left:3px solid #C2410C; font-size:.92rem; color:#3F3A35;}
+      .sp-tag {font-size:.72rem; letter-spacing:.03em; text-transform:uppercase; color:#9A4A1E;}
     </style>
     """,
     unsafe_allow_html=True,
@@ -119,8 +122,14 @@ with right:
                         f'<span class="sp-src">{html.escape(s.file)} · s. {s.page}</span>'
                         for s in point.sources
                     )
+                    extra = (
+                        '<div class="sp-extra"><span class="sp-tag">Daha anlaşılır anlatım '
+                        f"· notlarda yok</span><br>{html.escape(point.explanation)}</div>"
+                        if point.explanation
+                        else ""
+                    )
                     st.markdown(
-                        f'<div class="sp-point">{html.escape(point.text)}<br>{sources}</div>',
+                        f'<div class="sp-point">{html.escape(point.text)}<br>{sources}{extra}</div>',
                         unsafe_allow_html=True,
                     )
                 st.markdown(

@@ -57,3 +57,11 @@ def test_bad_file_does_not_block_good_file(sample_pdf_bytes):
     report = service.add_files([("bozuk.pdf", b"%PDF bozuk"), ("ornek_ders.pdf", sample_pdf_bytes)])
     assert "ornek_ders.pdf" in report.files
     assert len(report.errors) == 1
+
+
+def test_prompt_separates_note_facts_from_extra_explanation(sample_pdf_bytes):
+    service, llm = make_service([summary_json(1)], sample_pdf_bytes)
+    service.summarize()
+    system = llm.received[0][0]["content"]
+    assert "notu kopyalama" in system
+    assert "yeni bilgi" in system

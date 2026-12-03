@@ -41,6 +41,11 @@ def summary_to_pdf(summary: Summary, *, generated_on: date | None = None) -> byt
         "s", fontName="SP", fontSize=8.5, textColor=HexColor("#6B5E4F"), leftIndent=14
     )
 
+    extra_style = ParagraphStyle(
+        "e", fontName="SP", fontSize=9.5, leading=13, leftIndent=14, spaceBefore=3,
+        textColor=HexColor("#3F3A35"), backColor=HexColor("#F0EBE3"), borderPadding=4,
+    )
+
     stamp = (generated_on or date.today()).strftime("%d.%m.%Y")
     story = [
         Paragraph(escape(summary.title), title_style),
@@ -51,6 +56,10 @@ def summary_to_pdf(summary: Summary, *, generated_on: date | None = None) -> byt
         story.append(Paragraph(f"{i}. {escape(point.text)}", body_style))
         sources = ", ".join(f"{escape(s.file)} s. {s.page}" for s in point.sources)
         story.append(Paragraph(f"Kaynak: {sources}", src_style))
+        if point.explanation:
+            story.append(
+                Paragraph(f"Ek açıklama (notlarda yok): {escape(point.explanation)}", extra_style)
+            )
 
     buffer = io.BytesIO()
     SimpleDocTemplate(

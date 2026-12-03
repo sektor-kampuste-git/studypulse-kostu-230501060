@@ -18,10 +18,17 @@ class SourceRef(BaseModel):
 
 
 class SummaryPoint(BaseModel):
-    """Özetin tek bir maddesi; her madde en az bir kaynağa dayanmak zorundadır."""
+    """Özetin tek bir maddesi.
+
+    ``text`` yalnızca notlardaki bilgiyi içerir ve en az bir kaynağa dayanır.
+    ``explanation`` isteğe bağlıdır: modelin genel bilgisiyle yazdığı, anlamayı
+    kolaylaştıran açıklama veya benzetmedir; arayüzde "notlarda yok" etiketiyle
+    ayrı gösterilir ki öğrenci sınav bilgisini ek açıklamadan ayırt edebilsin.
+    """
 
     text: str = Field(min_length=10, max_length=400)
     sources: list[SourceRef] = Field(min_length=1)
+    explanation: str | None = Field(default=None, max_length=350)
 
 
 class Summary(BaseModel):
