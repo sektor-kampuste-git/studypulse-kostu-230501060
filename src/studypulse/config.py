@@ -36,6 +36,11 @@ class Settings(BaseModel):
     llm_temperature: float = Field(default=0.2, ge=0.0, le=1.0)
     llm_fallback_model: str | None = None
     llm_reasoning_effort: Literal["none", "minimal", "low", "medium", "high"] | None = None
+    # Yedek model başka bir sağlayıcıda olabilir (ör. birincil Groq, yedek Gemini).
+    # Verilmezse yedek, birincil sağlayıcının adresini ve anahtarını kullanır.
+    llm_fallback_base_url: HttpUrl | None = None
+    llm_fallback_api_key: SecretStr | None = None
+    llm_fallback_reasoning_effort: Literal["none", "minimal", "low", "medium", "high"] | None = None
     embedding_model: str = Field(default="gemini-embedding-001", min_length=1)
     embedding_base_url: HttpUrl | None = None
     embedding_api_key: SecretStr | None = None
@@ -88,6 +93,9 @@ class Settings(BaseModel):
         optional = {
             "llm_fallback_model": source.get("LLM_FALLBACK_MODEL"),
             "llm_reasoning_effort": source.get("LLM_REASONING_EFFORT"),
+            "llm_fallback_base_url": source.get("LLM_FALLBACK_BASE_URL"),
+            "llm_fallback_api_key": source.get("LLM_FALLBACK_API_KEY"),
+            "llm_fallback_reasoning_effort": source.get("LLM_FALLBACK_REASONING_EFFORT"),
             "embedding_model": source.get("EMBEDDING_MODEL"),
             "embedding_base_url": source.get("EMBEDDING_BASE_URL"),
             "embedding_api_key": source.get("EMBEDDING_API_KEY"),

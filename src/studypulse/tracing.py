@@ -30,11 +30,13 @@ from studypulse.privacy import redact
 
 log = logging.getLogger("studypulse.trace")
 
-# USD / 1M token (girdi, çıktı). Kaynak: Google Gemini API fiyat sayfası, Aralık 2026.
+# USD / 1M token (girdi, çıktı). Kaynak: Google Gemini API ve Groq fiyat sayfaları, Aralık 2026.
 # Tabloda olmayan model için birincil modelin fiyatı tahmin olarak kullanılır.
 PRICES = {
     "gemini-3.1-flash-lite": (0.25, 1.50),
-    "gemini-3-flash-preview": (0.50, 3.00),  # yedek model
+    "gemini-3-flash-preview": (0.50, 3.00),
+    "openai/gpt-oss-120b": (0.15, 0.60),  # Groq
+    "openai/gpt-oss-20b": (0.075, 0.30),  # Groq
 }
 DEFAULT_PRICE = PRICES["gemini-3.1-flash-lite"]
 

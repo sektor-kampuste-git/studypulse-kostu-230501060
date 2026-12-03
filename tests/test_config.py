@@ -83,3 +83,18 @@ def test_reasoning_effort_is_validated():
     assert Settings.from_env({**VALID_ENV, "LLM_REASONING_EFFORT": "minimal"}).llm_reasoning_effort == "minimal"
     with pytest.raises(ConfigError, match="LLM_REASONING_EFFORT"):
         Settings.from_env({**VALID_ENV, "LLM_REASONING_EFFORT": "çok"})
+
+
+def test_fallback_can_live_on_another_provider():
+    """Birincil Groq, yedek Gemini: yedeğin adresi, anahtarı ve düşünme ayarı ayrı okunur."""
+    s = Settings.from_env({
+        "LLM_BASE_URL": "https://api.groq.com/openai/v1", "LLM_API_KEY": "gsk-test",
+        "LLM_MODEL": "openai/gpt-oss-120b", "LLM_REASONING_EFFORT": "low",
+        "LLM_FALLBACK_MODEL": "gemini-3.1-flash-lite",
+        "LLM_FALLBACK_BASE_URL": "https://generativelanguage.googleapis.com/v1beta/openai/",
+        "LLM_FALLBACK_API_KEY": "AIza-test", "LLM_FALLBACK_REASONING_EFFORT": "minimal",
+    })
+    assert "groq" in str(s.llm_base_url) and "googleapis" in str(s.llm_fallback_base_url)
+    assert s.llm_fallback_api_key.get_secret_value() == "AIza-test"
+    assert "AIza-test" not in repr(s)
+    assert s.llm_fallback_reasoning_effort == "minimal"

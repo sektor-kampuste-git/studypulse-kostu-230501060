@@ -113,6 +113,17 @@ Testler (ağ bağlantısı gerektirmez): `pytest -q`
 - **İzler:** her işlem `izler/<tarih>.jsonl`'a yazılır (model, prompt sürümü, token, süre, maliyet, hata; girdi maskeli). Görüntüleme: `python scripts/iz_goster.py --ayrinti`. Arayüzde her çıktının altında "Yapay zekâ ile üretildi · 4,2 sn · 2 çağrı · 8.120 token · ≈ $0,0061".
 - **Ölçülmeyenler:** öğrenme etkisi (öğrencinin sınav başarısı) ölçülmedi; pilotta ölçülecek. Sadakat (faithfulness) ayrı bir metrikle ölçülmüyor; atıf denetimi ve LLM hakem kısmen karşılıyor. Eval derlemi küçük (3 not).
 
+## İki sağlayıcı
+
+Aynı kod yalnızca ayar dosyası değiştirilerek iki sağlayıcıda çalışır (`python scripts/baglanti_testi.py --env <dosya> --sinav`: bağlantı + uygulamanın gerçek sınav kodu, genel bilgiden 10 soru ve doğrulama çağrısı). Yedek model başka bir sağlayıcıda olabilir (`LLM_FALLBACK_BASE_URL`, `LLM_FALLBACK_API_KEY`): birincil sağlayıcı meşgulse istek otomatik olarak diğer sağlayıcıya gider.
+
+| Tarih | Sağlayıcı · model | Bağlantı | Sınav taslağı (öğrencinin beklediği) | Doğrulama dahil | Şüpheli soru |
+|---|---|---|---|---|---|
+| 3 Ara 2026, 21:35 | Groq · `openai/gpt-oss-120b` | 0,4 sn | **3,8 sn** | 5,1 sn | 2/10 |
+| 3 Ara 2026, 21:35 | Gemini · `gemini-3.1-flash-lite` | **503 (sağlayıcı meşgul)** | – | – | – |
+
+Tek ölçümdür; tekrarlanacak. Gemini ücretsiz katmanının yoğun saatte cevap vermemesi, yedeğin başka sağlayıcıda olmasının gerekçesidir.
+
 ## Maliyet
 
 `python scripts/maliyet_hesapla.py` (eval sonucu verilirse ölçülen tokenlarla). Fiyat: `gemini-3.1-flash-lite` girdi $0,25 / çıktı $1,50 (1M token başına, ücretli katman). Ücretsiz katmanda gerçek ödeme $0.

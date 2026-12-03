@@ -19,20 +19,27 @@ log = logging.getLogger("studypulse.llm")
 class OpenAICompatibleClient:
     """``LLMClient`` arayüzünün OpenAI SDK'sı ile gerçeklenmesi."""
 
-    def __init__(self, settings: Settings, model: str | None = None) -> None:
+    def __init__(self, settings: Settings, model: str | None = None, *, fallback: bool = False) -> None:
         """İstemciyi ayarlardan kurar. Ağ bağlantısı ilk çağrıda açılır.
 
         Args:
             settings: ``Settings.from_env()`` ile okunmuş ayarlar.
-            model: Verilirse ``LLM_MODEL`` yerine bu model kullanılır (yedek model için).
+            model: Verilirse ``LLM_MODEL`` yerine bu model kullanılır.
+            fallback: True ise yedek sağlayıcının adresi, anahtarı ve düşünme ayarı kullanılır
+                (``LLM_FALLBACK_*``; verilmemişlerse birincilinkiler).
         """
         from openai import OpenAI  # testlerin openai kurulu olmadan çalışabilmesi için
 
         self._settings = settings
-        self.model = model or settings.llm_model
+        self.model = model or (settings.llm_fallback_model if fallback else None) or settings.llm_model
+        base_url = (settings.llm_fallback_base_url if fallback else None) or settings.llm_base_url
+        api_key = (settings.llm_fallback_api_key if fallback else None) or settings.llm_api_key
+        self._reasoning = (
+            settings.llm_fallback_reasoning_effort if fallback and settings.llm_fallback_base_url else None
+        ) or settings.llm_reasoning_effort
         self._client = OpenAI(
-            base_url=str(settings.llm_base_url),
-            api_key=settings.llm_api_key.get_secret_value(),
+            base_url=str(base_url),
+            api_key=api_key.get_secret_value(),
             timeout=60,
             max_retries=2,
         )
@@ -47,10 +54,10 @@ class OpenAICompatibleClient:
         }
         if json_mode:
             kwargs["response_format"] = {"type": "json_object"}
-        if self._settings.llm_reasoning_effort:
+        if self._reasoning:
             # Gemini 3 modelleri cevaptan önce "düşünür"; "minimal" bu süreyi ve token
             # maliyetini en aza indirir (özet/soru üretimi için yeterli).
-            kwargs["reasoning_effort"] = self._settings.llm_reasoning_effort
+            kwargs["reasoning_effort"] = self._reasoning
 
         import openai
 
@@ -80,3 +87,11 @@ class OpenAICompatibleClient:
             input_tokens=getattr(usage, "prompt_tokens", 0) or 0,
             output_tokens=getattr(usage, "completion_tokens", 0) or 0,
         )
+
+
+def build_clients(settings: Settings) -> list[OpenAICompatibleClient]:
+    """Model kademesi: birincil istemci ve (tanımlıysa) yedek istemci, sırayla."""
+    clients = [OpenAICompatibleClient(settings)]
+    if settings.llm_fallback_model:
+        clients.append(OpenAICompatibleClient(settings, fallback=True))
+    return clients

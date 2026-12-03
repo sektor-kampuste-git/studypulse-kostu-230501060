@@ -32,7 +32,7 @@ from hakem import judge, judge_client  # noqa: E402
 
 from studypulse.config import Settings  # noqa: E402
 from studypulse.llm import FallbackClient  # noqa: E402
-from studypulse.llm.openai_compat import OpenAICompatibleClient  # noqa: E402
+from studypulse.llm.openai_compat import build_clients  # noqa: E402
 from studypulse.rag import OpenAICompatibleEmbedder  # noqa: E402
 from studypulse.service import StudyService  # noqa: E402
 from studypulse.storage import InMemoryRepository  # noqa: E402
@@ -57,9 +57,7 @@ class CountingClient:
 
 
 def build_service(settings: Settings) -> tuple[StudyService, CountingClient]:
-    clients = [OpenAICompatibleClient(settings)]
-    if settings.llm_fallback_model:
-        clients.append(OpenAICompatibleClient(settings, model=settings.llm_fallback_model))
+    clients = build_clients(settings)
     counter = CountingClient(FallbackClient(clients))
     return StudyService(counter, OpenAICompatibleEmbedder(settings)), counter
 

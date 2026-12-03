@@ -3,8 +3,8 @@
 Vakadaki ``rubrik`` tek bir evet/hayır sorusudur (ör. "Cevap, Tip 1'in doğrudan donanımda
 çalıştığını söylüyor mu?"). Hakem cevabı bu soruya göre değerlendirir ve kısa gerekçe yazar.
 
-Hakem modeli ``HAKEM_MODEL`` ile seçilir; yoksa yedek model (``LLM_FALLBACK_MODEL``), o da yoksa
-birincil model kullanılır. Üretici modelden daha güçlü bir modelin hakem olması önerilir.
+Hakem modeli ``HAKEM_MODEL`` ile seçilir (birincil sağlayıcıda); yoksa yedek model kendi
+sağlayıcısında (``LLM_FALLBACK_*``), o da yoksa birincil model kullanılır. Üretici modelden daha güçlü bir modelin hakem olması önerilir.
 Hakemin güvenilirliği insan etiketleriyle ölçülür: ``evals/kalibrasyon.py``.
 """
 
@@ -34,8 +34,11 @@ class Verdict(BaseModel):
 
 def judge_client(settings: Settings) -> tuple[LLMClient, str]:
     """Hakem istemcisi ve model adı."""
-    model = os.getenv("HAKEM_MODEL") or settings.llm_fallback_model or settings.llm_model
-    return OpenAICompatibleClient(settings, model=model), model
+    if os.getenv("HAKEM_MODEL"):  # birincil sağlayıcıda belirtilen model
+        model = os.environ["HAKEM_MODEL"]
+        return OpenAICompatibleClient(settings, model=model), model
+    client = OpenAICompatibleClient(settings, fallback=bool(settings.llm_fallback_model))
+    return client, client.model
 
 
 def judge(client: LLMClient, question: str, answer_text: str, rubric: str) -> Verdict:
