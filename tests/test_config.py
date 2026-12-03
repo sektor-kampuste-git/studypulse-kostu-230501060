@@ -77,3 +77,9 @@ def test_fallback_model_is_optional():
     assert Settings.from_env(VALID_ENV).llm_fallback_model is None
     env = {**VALID_ENV, "LLM_FALLBACK_MODEL": "gemini-3-flash-preview"}
     assert Settings.from_env(env).llm_fallback_model == "gemini-3-flash-preview"
+
+
+def test_reasoning_effort_is_validated():
+    assert Settings.from_env({**VALID_ENV, "LLM_REASONING_EFFORT": "minimal"}).llm_reasoning_effort == "minimal"
+    with pytest.raises(ConfigError, match="LLM_REASONING_EFFORT"):
+        Settings.from_env({**VALID_ENV, "LLM_REASONING_EFFORT": "çok"})

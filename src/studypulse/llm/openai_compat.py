@@ -43,6 +43,10 @@ class OpenAICompatibleClient:
         }
         if json_mode:
             kwargs["response_format"] = {"type": "json_object"}
+        if self._settings.llm_reasoning_effort:
+            # Gemini 3 modelleri cevaptan önce "düşünür"; "minimal" bu süreyi ve token
+            # maliyetini en aza indirir (özet/soru üretimi için yeterli).
+            kwargs["reasoning_effort"] = self._settings.llm_reasoning_effort
 
         import openai
 

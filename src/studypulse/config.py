@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import os
 from collections.abc import Mapping
+from typing import Literal
 
 from pydantic import BaseModel, Field, HttpUrl, SecretStr, ValidationError, field_validator
 
@@ -34,6 +35,7 @@ class Settings(BaseModel):
     llm_max_tokens: int = Field(default=1024, ge=64, le=8192)
     llm_temperature: float = Field(default=0.2, ge=0.0, le=1.0)
     llm_fallback_model: str | None = None
+    llm_reasoning_effort: Literal["none", "minimal", "low", "medium", "high"] | None = None
     embedding_model: str = Field(default="gemini-embedding-001", min_length=1)
     embedding_base_url: HttpUrl | None = None
     embedding_api_key: SecretStr | None = None
@@ -85,6 +87,7 @@ class Settings(BaseModel):
         missing = [name.upper() for name, val in raw.items() if val is None]
         optional = {
             "llm_fallback_model": source.get("LLM_FALLBACK_MODEL"),
+            "llm_reasoning_effort": source.get("LLM_REASONING_EFFORT"),
             "embedding_model": source.get("EMBEDDING_MODEL"),
             "embedding_base_url": source.get("EMBEDDING_BASE_URL"),
             "embedding_api_key": source.get("EMBEDDING_API_KEY"),
