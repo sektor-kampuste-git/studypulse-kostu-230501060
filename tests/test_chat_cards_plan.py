@@ -4,20 +4,17 @@ import json
 from datetime import date, timedelta
 
 import pytest
-from conftest import FakeEmbedder, FakeLLM
+from conftest import notes_service
 from pydantic import ValidationError
 
 from studypulse.features.plan import schedule
 from studypulse.schemas import ChatAnswer, FlashcardSet, Topic
-from studypulse.service import StudyService
 
 SRC = {"file": "ornek_ders.pdf", "page": 2}
 
 
 def service_with(replies, sample_pdf_bytes):
-    llm = FakeLLM(replies)
-    service = StudyService(llm, FakeEmbedder())
-    service.add_files([("ornek_ders.pdf", sample_pdf_bytes)])
+    service, llm, _, _ = notes_service(replies, sample_pdf_bytes)
     return service, llm
 
 

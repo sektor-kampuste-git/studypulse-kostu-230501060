@@ -1,13 +1,13 @@
 """Kalıcı veri katmanının arayüzü ve veri sınıfları.
 
 Uygulama yalnızca ``Repository`` arayüzünü tanır. Gerçek ortamda Supabase,
-testlerde bellek içi sürüm kullanılır; iş mantığı ikisini ayırt etmez.
+girişsiz modda ve testlerde bellek içi sürüm kullanılır; iş mantığı ikisini ayırt etmez.
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import date, datetime
+from datetime import date, datetime, time
 from typing import Protocol
 from zoneinfo import ZoneInfo
 
@@ -15,9 +15,10 @@ import numpy as np
 
 from studypulse.rag.documents import Chunk
 from studypulse.rag.store import SearchHit
-from studypulse.schemas import QuizQuestion
 
 TURKEY = ZoneInfo("Europe/Istanbul")
+EXAM_KINDS = ("Vize", "Final", "Quiz", "Sunum", "Bütünleme", "Diğer")
+WEEKDAYS = ("Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi", "Pazar")
 
 
 def today_tr() -> date:
@@ -27,39 +28,32 @@ def today_tr() -> date:
 
 @dataclass(frozen=True)
 class Course:
-    """Bir ders ve sınav takvimi."""
+    """Bir ders (dönem boyu kullanılır)."""
 
     id: str
     name: str
-    exam_date: date
-    streak_start: date
 
 
 @dataclass(frozen=True)
-class StoredQuestion:
-    """Veritabanındaki soru: doğrulanmış soru + kimliği."""
+class Exam:
+    """Sınav takvimindeki bir sınav."""
 
     id: str
     course_id: str
-    question: QuizQuestion
+    kind: str
+    exam_date: date
 
 
 @dataclass(frozen=True)
-class Attempt:
-    """Tek bir cevap kaydı."""
+class ScheduleEntry:
+    """Haftalık ders programındaki bir ders saati (0 = Pazartesi)."""
 
-    question_id: str
-    answered_on: date
-    is_correct: bool
-
-
-@dataclass(frozen=True)
-class DailyResult:
-    """Bir günün test sonucu; alev bu kayıtlara bakar."""
-
-    day: date
-    total: int
-    correct: int
+    id: str
+    course_id: str
+    weekday: int
+    start: time
+    end: time
+    room: str
 
 
 @dataclass(frozen=True)
@@ -73,55 +67,84 @@ class SourceInfo:
 
 @dataclass(frozen=True)
 class SavedItem:
-    """Kaydedilmiş çalışma: özet, sınav sonucu, bilgi kartları veya plan."""
+    """Kaydedilmiş çalışma: özet, sınav sonucu, bilgi kartları, plan."""
 
     id: str
+    course_id: str
     kind: str
     title: str
     payload: dict
     created_at: str
 
 
-@dataclass(frozen=True)
-class Answer:
-    """Kullanıcının bir soruya verdiği cevap."""
+def validate_exam(kind: str, exam_date: date, today: date) -> None:
+    """Sınav türü ve tarihi geçerli mi? (Veritabanı kurallarının kod tarafı.)"""
+    if kind not in EXAM_KINDS:
+        raise ValueError(f"Sınav türü şunlardan biri olmalı: {', '.join(EXAM_KINDS)}")
+    if exam_date < today:
+        raise ValueError("Geçmiş tarihli sınav eklenemez.")
 
-    question_id: str
-    chosen_index: int
-    is_correct: bool
+
+def validate_schedule(weekday: int, start: time, end: time, room: str) -> None:
+    """Ders saati geçerli mi?"""
+    if not 0 <= weekday <= 6:
+        raise ValueError("Geçersiz gün.")
+    if end <= start:
+        raise ValueError("Bitiş saati başlangıçtan sonra olmalı.")
+    if len(room) > 40:
+        raise ValueError("Derslik adı en fazla 40 karakter olabilir.")
 
 
 class Repository(Protocol):
     """Kalıcı veri işlemleri. Uygulamalar yalnızca oturumdaki kullanıcının verisini görür."""
 
+    # Dersler
     def list_courses(self) -> list[Course]:
-        """Kullanıcının derslerini sınav tarihine göre sıralı döndürür."""
+        """Kullanıcının dersleri, ada göre sıralı."""
         ...
 
-    def create_course(self, name: str, exam_date: date, streak_start: date) -> Course:
+    def create_course(self, name: str) -> Course:
         """Yeni ders oluşturur."""
         ...
 
-    def add_questions(self, course_id: str, questions: list[QuizQuestion]) -> int:
-        """Soruları bankaya ekler; eklenen soru sayısını döndürür."""
+    # Sınav takvimi
+    def list_exams(self) -> list[Exam]:
+        """Bütün sınavlar, tarihe göre sıralı."""
         ...
 
-    def list_questions(self, course_id: str) -> list[StoredQuestion]:
-        """Dersin soru bankası."""
+    def add_exam(self, course_id: str, kind: str, exam_date: date) -> Exam:
+        """Sınav ekler."""
         ...
 
-    def list_attempts(self, course_id: str) -> list[Attempt]:
-        """Dersteki bütün cevaplar."""
+    def delete_exam(self, exam_id: str) -> None:
+        """Sınavı siler."""
         ...
 
-    def list_daily_results(self, course_id: str) -> list[DailyResult]:
-        """Dersteki günlük test sonuçları."""
+    # Ders programı
+    def list_schedule(self) -> list[ScheduleEntry]:
+        """Haftalık program, gün ve saate göre sıralı."""
         ...
 
-    def record_test(self, course_id: str, day: date, answers: list[Answer]) -> None:
-        """Bir testin cevaplarını ve günlük sonucunu kaydeder."""
+    def add_schedule(
+        self, course_id: str, weekday: int, start: time, end: time, room: str
+    ) -> ScheduleEntry:
+        """Ders saati ekler."""
         ...
 
+    def delete_schedule(self, entry_id: str) -> None:
+        """Ders saatini siler."""
+        ...
+
+    # İngilizce serisi
+    def record_english(self, day: date, level: str, total: int, correct: int) -> None:
+        """Günün İngilizce sonucunu yazar (aynı gün tekrar çözülürse günceller)."""
+        ...
+
+    def list_english_days(self) -> set[date]:
+        """İngilizce testinin bitirildiği günler."""
+        ...
+
+    # Kaynaklar (pgvector)
     def add_chunks(self, course_id: str, chunks: list[Chunk], vectors: np.ndarray) -> int:
         """Not parçalarını vektörleriyle saklar."""
         ...
@@ -140,14 +163,15 @@ class Repository(Protocol):
         """Bir kaynağı ve bütün parçalarını siler."""
         ...
 
+    def list_chunks(self, course_id: str) -> list[Chunk]:
+        """Dersin bütün parçaları (vektörsüz), dosya ve sayfa sırasıyla."""
+        ...
+
+    # Kaydedilen çalışmalar
     def save_item(self, course_id: str, kind: str, title: str, payload: dict) -> SavedItem:
         """Bir çalışmayı kaydeder."""
         ...
 
-    def list_items(self, course_id: str) -> list[SavedItem]:
-        """Dersin kayıtlı çalışmaları, en yeniden eskiye."""
-        ...
-
-    def list_chunks(self, course_id: str) -> list[Chunk]:
-        """Dersin bütün parçaları (vektörsüz), dosya ve sayfa sırasıyla."""
+    def list_items(self, course_id: str | None = None) -> list[SavedItem]:
+        """Kayıtlı çalışmalar, en yeniden eskiye (ders verilmezse bütün dersler)."""
         ...

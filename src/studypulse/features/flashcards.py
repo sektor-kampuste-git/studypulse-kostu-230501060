@@ -30,6 +30,8 @@ def generate_flashcards(
     allowed = {(h.chunk.file, h.chunk.page) for h in hits}
 
     def check(deck: FlashcardSet) -> str | None:
+        if any(c.source is None for c in deck.cards):
+            return "her kartın source alanı (dosya ve sayfa) dolu olmalı"
         bad = sorted({f"{c.source.file} s. {c.source.page}" for c in deck.cards
                       if (c.source.file, c.source.page) not in allowed})
         return "notlarda olmayan kaynaklar: " + ", ".join(bad) if bad else None

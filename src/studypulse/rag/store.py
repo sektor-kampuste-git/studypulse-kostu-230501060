@@ -68,6 +68,11 @@ class InMemoryVectorStore:
         """Depodaki bütün parçaların kopyası."""
         return list(self._chunks)
 
+    @property
+    def vectors(self) -> np.ndarray:
+        """Normalize edilmiş vektörler (boş depoda 0 satırlık matris)."""
+        return self._vectors if self._vectors is not None else np.zeros((0, 0), dtype=np.float32)
+
 
 class VectorStore(Protocol):
     """Parça vektörlerini saklayıp benzerlik araması yapan her depo."""

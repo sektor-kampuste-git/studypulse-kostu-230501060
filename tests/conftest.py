@@ -41,3 +41,17 @@ class FakeLLM:
 @pytest.fixture
 def sample_pdf_bytes():
     return (FIXTURES / "ornek_ders.pdf").read_bytes()
+
+
+def notes_service(replies, pdf_bytes):
+    """Bellek içi depoda bir ders + örnek PDF kaynağı; hizmet bu dersin notlarını kullanır."""
+    from studypulse.service import StudyService
+    from studypulse.storage import InMemoryRepository
+
+    llm = FakeLLM(replies)
+    service, repo = StudyService(llm, FakeEmbedder()), InMemoryRepository()
+    course = repo.create_course("Bulut Bilişim")
+    report = service.add_sources(repo, course, [("ornek_ders.pdf", pdf_bytes)])
+    assert report.files == {"ornek_ders.pdf": 2}
+    service.use_notes(repo, course)
+    return service, llm, repo, course

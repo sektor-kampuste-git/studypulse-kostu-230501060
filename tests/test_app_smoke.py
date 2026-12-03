@@ -32,8 +32,18 @@ def test_landing_page_renders_without_errors(app):
     assert any(b.label == "Girişsiz dene" for b in app.button)
 
 
-def test_guest_mode_opens_empty_course_list(app):
+def test_guest_mode_opens_home_with_panels(app):
     next(b for b in app.button if b.label == "Girişsiz dene").click().run()
     assert not app.exception
-    text = " ".join(m.value for m in app.markdown)
-    assert "Derslerim" in text
+    text = " ".join(m.value for m in app.markdown) + " ".join(m.value for m in app.sidebar.markdown)
+    assert "ne çalışıyoruz" in text
+    assert "Ders programı" in text and "Sınav takvimi" in text
+    assert "İNGİLİZCE" in text
+
+
+def test_every_menu_page_opens_without_errors(app):
+    next(b for b in app.button if b.label == "Girişsiz dene").click().run()
+    for label in ["Sohbet", "Özet hazırla", "Test hazırla", "Bilgi kartları", "Çalışma planı",
+                  "Kaynaklarım", "Ana sayfa"]:
+        next(b for b in app.sidebar.button if b.label == label).click().run()
+        assert not app.exception, label

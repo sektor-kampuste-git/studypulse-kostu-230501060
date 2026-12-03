@@ -1,27 +1,27 @@
-"""Kalıcı veri katmanı: dersler, soru bankası, cevaplar ve günlük sonuçlar."""
+"""Kalıcı veri katmanı: dersler, sınav takvimi, ders programı, kaynaklar, kayıtlar, İngilizce serisi."""
 
 from studypulse.storage.base import (
-    Answer,
-    Attempt,
+    EXAM_KINDS,
+    WEEKDAYS,
     Course,
-    DailyResult,
+    Exam,
     Repository,
     SavedItem,
+    ScheduleEntry,
     SourceInfo,
-    StoredQuestion,
     today_tr,
 )
 from studypulse.storage.memory import InMemoryRepository
 
 __all__ = [
-    "Answer",
-    "Attempt",
+    "EXAM_KINDS",
+    "WEEKDAYS",
     "Course",
-    "DailyResult",
+    "Exam",
     "InMemoryRepository",
     "Repository",
     "SavedItem",
+    "ScheduleEntry",
     "SourceInfo",
-    "StoredQuestion",
     "today_tr",
 ]

@@ -39,13 +39,17 @@ class Summary(BaseModel):
 
 
 class QuizQuestion(BaseModel):
-    """Dört şıklı, tek doğru cevaplı soru."""
+    """Dört şıklı, tek doğru cevaplı soru.
+
+    ``source`` notlardan üretilen sorularda zorunludur (kodda ``check_question_sources``
+    ile denetlenir); genel bilgi modunda ve İngilizce sorularında boştur.
+    """
 
     question: str = Field(min_length=10)
     options: list[str] = Field(min_length=4, max_length=4)
     correct_index: int = Field(ge=0, le=3)
     explanation: str = Field(min_length=10)
-    source: SourceRef
+    source: SourceRef | None = None
 
     @field_validator("options")
     @classmethod
@@ -111,7 +115,7 @@ class Flashcard(BaseModel):
 
     front: str = Field(min_length=2, max_length=120)
     back: str = Field(min_length=5, max_length=300)
-    source: SourceRef
+    source: SourceRef | None = None  # genel bilgi modunda boş
 
 
 class FlashcardSet(BaseModel):
@@ -141,3 +145,11 @@ class TopicList(BaseModel):
     """Çalışma planı için konu listesi (notlardaki sırayla)."""
 
     topics: list[Topic] = Field(min_length=2, max_length=15)
+
+
+class GeneralAnswer(BaseModel):
+    """Genel bilgi modunda cevap: kaynak yoktur, arayüzde "kontrol et" etiketiyle gösterilir."""
+
+    answer: str = Field(min_length=1, max_length=1500)
+    confident: bool = Field(description="Model cevabından emin değilse false")
+    explanation: str | None = Field(default=None, max_length=350)

@@ -3,7 +3,7 @@
 import json
 
 import pytest
-from conftest import FakeEmbedder, FakeLLM
+from conftest import FakeEmbedder, FakeLLM, notes_service
 
 from studypulse.features.summary import NotEnoughContextError
 from studypulse.service import StudyService
@@ -16,10 +16,7 @@ def summary_json(page):
 
 
 def make_service(replies, sample_pdf_bytes):
-    llm = FakeLLM(replies)
-    service = StudyService(llm, FakeEmbedder())
-    report = service.add_files([("ornek_ders.pdf", sample_pdf_bytes)])
-    assert report.files == {"ornek_ders.pdf": 2}
+    service, llm, _, _ = notes_service(replies, sample_pdf_bytes)
     return service, llm
 
 
@@ -53,8 +50,13 @@ def test_unrelated_topic_raises_before_calling_model(sample_pdf_bytes):
 
 
 def test_bad_file_does_not_block_good_file(sample_pdf_bytes):
-    service = StudyService(FakeLLM([]), FakeEmbedder())
-    report = service.add_files([("bozuk.pdf", b"%PDF bozuk"), ("ornek_ders.pdf", sample_pdf_bytes)])
+    from studypulse.storage import InMemoryRepository
+
+    service, repo = StudyService(FakeLLM([]), FakeEmbedder()), InMemoryRepository()
+    course = repo.create_course("Ders")
+    report = service.add_sources(
+        repo, course, [("bozuk.pdf", b"%PDF bozuk"), ("ornek_ders.pdf", sample_pdf_bytes)]
+    )
     assert "ornek_ders.pdf" in report.files
     assert len(report.errors) == 1
 
