@@ -12,7 +12,10 @@ RULES = """2. Her soruda 4 şık, tek doğru cevap olsun. Çeldiriciler makul am
    yeri sorudan soruya değişsin.
 4. "explanation" alanında doğru cevabın neden doğru olduğunu bir-iki cümleyle açıkla.
 5. Aynı bilgiyi iki kez sorma; ezber yerine anlamayı ölçen sorular tercih et.
-6. Türkçe yaz."""
+6. Kapak sayfası, hazırlayan/öğretim üyesi adı, tarih, ders kodu, sayfa numarası, logo gibi
+   ÜSTVERİLERİ asla sorma ya da özetleme; yalnızca dersin kavramlarını, tanımlarını,
+   ilişkilerini ve uygulamalarını kullan.
+7. Türkçe yaz."""
 
 NOTES_PROMPT = f"""Sen üniversite sınavları için çoktan seçmeli soru hazırlayan bir öğretim asistanısın.
 1. Soruları YALNIZCA <notlar> içindeki bilgiden üret; her sorunun "source" alanına dayandığı
@@ -62,7 +65,9 @@ def _notes_quiz(client: LLMClient, hits: list[SearchHit], topic: str, count: int
         Quiz,
         NOTES_PROMPT,
         f"{focus}\nTam olarak {count} soru üret.\n\n{build_context(hits)}",
-        extra_check=lambda q: check_question_sources(q, allowed) or check_count(q, count),
+        extra_check=lambda q: check_question_sources(q, allowed)
+        or check_count(q, count)
+        or check_no_metadata(q),
     )
 
 
@@ -82,3 +87,12 @@ def generate_general_quiz(client: LLMClient, topic: str, *, count: int = 10) -> 
         f"Konu: {topic}\nTam olarak {count} soru üret.",
         extra_check=lambda q: check_count(q, count),
     )
+
+
+METADATA_TERMS = ("hazırlayan", "öğretim üyesi", "hazırlayanı", "yazarı", "ders kodu", "kapak")
+
+
+def check_no_metadata(quiz: Quiz) -> str | None:
+    """Ders içeriği yerine belgenin üstverisini (hazırlayan, kapak...) soran soru varsa hata."""
+    bad = [q.question for q in quiz.questions if any(t in q.question.casefold() for t in METADATA_TERMS)]
+    return "sorular ders içeriğini sormalı, belge üstverisini değil: " + bad[0][:80] if bad else None

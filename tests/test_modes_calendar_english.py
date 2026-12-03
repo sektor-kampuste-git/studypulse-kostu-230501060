@@ -148,3 +148,12 @@ def test_streak_rules():
     assert s.days == 3 and not s.done_today  # bugün henüz çözülmedi ama seri sürüyor
     assert english_streak(days, d + timedelta(days=1)).days == 0  # bir gün kaçtı
     assert [done for _, done in s.week][:4] == [True, True, True, False]
+
+
+def test_quiz_asking_about_document_author_is_rejected(sample_pdf_bytes):
+    src = {"file": "ornek_ders.pdf", "page": 1}
+    bad = json.loads(quiz_json(10, source=src))
+    bad["questions"][0]["question"] = "Bu ders notlarını hazırlayan öğretim üyesi kimdir?"
+    service, llm, _, _ = notes_service([json.dumps(bad), quiz_json(10, source=src)], sample_pdf_bytes)
+    result = service.quiz("")
+    assert len(result.calls) == 2 and "üstverisini" in llm.received[1][-1]["content"]
