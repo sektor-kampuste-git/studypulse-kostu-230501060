@@ -76,7 +76,12 @@ _(7. aşamada doldurulacak: prompt injection savunmaları, yetki kısıtı, insa
 |---|---|
 | Claude | Proje planı, iskelet kod, testler ve dokümantasyon taslakları |
 
-Ajanın yaptığı hatalar ve düzeltmelerimiz: _(geliştirme sırasında eklenecek)_
+### Ne bozuldu, nasıl düzelttik
+
+| Tarih | Ne oldu | Neden | Düzeltme |
+|---|---|---|---|
+| 3 Ara 2026 | `gemini-flash-latest` takma adı 503 (sunucu meşgul) verdi | Takma ad en yeni modele yönlenir; yeni modeller ücretsiz katmanda sık yoğunlaşıyor | Sürümü sabitlenmiş modele geçildi |
+| 3 Ara 2026 | Model listesinde görünen `gemini-2.5-flash` 404 (bulunamadı) verdi | Emekliye ayrılan modeller bir süre listede kalabiliyor; asistanın önerdiği varsayılan model güncel değildi | Model seçimi `scripts/baglanti_testi.py` ile gerçek çağrıyla doğrulanıyor; varsayılan `gemini-3.1-flash-lite` yapıldı |
 
 ## Yol haritası ve bilinen eksikler
 
