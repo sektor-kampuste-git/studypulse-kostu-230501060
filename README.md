@@ -120,9 +120,10 @@ Aynı kod yalnızca ayar dosyası değiştirilerek iki sağlayıcıda çalışı
 | Tarih | Sağlayıcı · model | Bağlantı | Sınav taslağı (öğrencinin beklediği) | Doğrulama dahil | Şüpheli soru |
 |---|---|---|---|---|---|
 | 3 Ara 2026, 21:35 | Groq · `openai/gpt-oss-120b` | 0,4 sn | **3,8 sn** | 5,1 sn | 2/10 |
+| 3 Ara 2026, 21:51 | Groq · `openai/gpt-oss-120b` (uygulamanın `.env`'i: ana Groq, yedek Gemini) | 0,5 sn | **3,3 sn** | 4,4 sn | 1/10 |
 | 3 Ara 2026, 21:35 | Gemini · `gemini-3.1-flash-lite` | **503 (sağlayıcı meşgul)** | – | – | – |
 
-Tek ölçümdür; tekrarlanacak. Gemini ücretsiz katmanının yoğun saatte cevap vermemesi, yedeğin başka sağlayıcıda olmasının gerekçesidir.
+İki ölçümdür; eval koşusuyla genişletilecek. Gemini ücretsiz katmanının yoğun saatte cevap vermemesi, yedeğin başka sağlayıcıda olmasının gerekçesidir.
 
 **Görev bazlı yönlendirme** ([`llm/routing.py`](src/studypulse/llm/routing.py)): her görev (özet, sınav, doğrulama, kart, Cornell, harita, asistan, plan, İngilizce) o işte daha iyi ölçülen sağlayıcıya gider; seçilen sağlayıcı meşgulse diğerine geçilir. Seçim tahminle değil ölçümle yapılır: aynı 41 vakalık eval iki sağlayıcıda ayrı ayrı koşulur (`run_evals.py --saglayici=ana` / `--saglayici=yedek`), [`evals/saglayici_karsilastir.py`](evals/saglayici_karsilastir.py) görev görev karşılaştırır (önce geçme oranı, denkse hız) ve `.env`'e yazılacak `LLM_ROUTES` değerini üretir. PDF araması (gömme) her zaman Gemini'dedir; Groq'ta gömme modeli yok.
 
