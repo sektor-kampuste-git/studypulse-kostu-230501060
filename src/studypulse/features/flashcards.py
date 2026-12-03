@@ -24,7 +24,7 @@ Kurallar:
 
 
 def generate_flashcards(
-    client: LLMClient, retriever: Retriever, topic: str = "", *, count: int = 12
+    client: LLMClient, retriever: Retriever, topic: str = "", *, count: int = 10
 ) -> StructuredResult[FlashcardSet]:
     """Konuya (boşsa notların geneline) göre ``count`` kartlık deste üretir."""
     hits = retriever.retrieve(
@@ -40,5 +40,6 @@ def generate_flashcards(
     focus = f"Odak konu: {topic.strip()}" if topic.strip() else "Notların geneli."
     return generate_structured(
         client, FlashcardSet, SYSTEM_PROMPT,
-        f"{focus}\n{count} kart üret.\n\n{build_context(hits)}", extra_check=check,
+        f"{focus}\n{count} kart üret; en az {-(-count * 6 // 10)} tanesinde source dolu olsun.\n\n"
+        f"{build_context(hits)}", extra_check=check,
     )

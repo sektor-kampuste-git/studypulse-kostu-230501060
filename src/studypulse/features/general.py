@@ -35,7 +35,7 @@ def general_answer(client: LLMClient, question: str) -> StructuredResult[General
     return generate_structured(client, GeneralAnswer, ANSWER_PROMPT, f"Soru: {question}")
 
 
-def general_flashcards(client: LLMClient, topic: str, *, count: int = 12) -> StructuredResult[FlashcardSet]:
+def general_flashcards(client: LLMClient, topic: str, *, count: int = 10) -> StructuredResult[FlashcardSet]:
     """Konu adından bilgi kartı destesi üretir."""
     topic = topic.strip()
     if not topic or len(topic) > 120:

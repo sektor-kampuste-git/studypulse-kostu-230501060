@@ -62,6 +62,10 @@ class Span:
     ms: int = 0
     cost_usd: float = 0.0
     error: str | None = None
+    retry_reason: str | None = None  # bu çağrı bir yeniden denemeyse, önceki çıktının neden reddedildiği
+
+
+RETRY_PREFIX = "Çıktın kurallara uymuyor:"  # llm/structured.py'nin modele geri bildirimi
 
 
 @dataclass
@@ -132,6 +136,9 @@ class TracingClient:
     def complete(self, messages: list[Message], *, json_mode: bool = False) -> LLMResponse:
         system = next((m["content"] for m in messages if m["role"] == "system"), "")
         span = Span(model="?", prompt_version=hashlib.sha1(system.encode()).hexdigest()[:8])
+        last = messages[-1]["content"] if messages else ""
+        if isinstance(last, str) and last.startswith(RETRY_PREFIX):
+            span.retry_reason = last.removeprefix(RETRY_PREFIX).strip()[:200]
         started = time.perf_counter()
         try:
             response = self.inner.complete(messages, json_mode=json_mode)

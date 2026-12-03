@@ -303,7 +303,7 @@ class StudyService:
         return weak_topics([i.payload for i in repo.list_items() if i.kind == "attempt"])
 
     @routed("kart")
-    def flashcards(self, topic: str = "", count: int = 12) -> StructuredResult[FlashcardSet]:
+    def flashcards(self, topic: str = "", count: int = 10) -> StructuredResult[FlashcardSet]:
         """Bilgi kartı destesi."""
         if self.mode == "general":
             return general_flashcards(self._client, topic, count=count)

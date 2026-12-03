@@ -36,6 +36,8 @@ def main() -> int:
             for s in t["spans"]:
                 print(f"{'':19}└ {s['model']:24} prompt {s['prompt_version']} girdi {s['input_tokens']:5} "
                       f"çıktı {s['output_tokens']:5} {s['ms']:6} ms {s['error'] or ''}")
+                if s.get("retry_reason"):
+                    print(f"{'':21}↳ yeniden deneme nedeni: {s['retry_reason']}")
     n = len(traces)
     print(f"\n{n} işlem · toplam {sum(t['tokens'] for t in traces):,} token · ${sum(t['cost_usd'] for t in traces):.4f}"
           f" · hata {sum(1 for t in traces if t['error'])}")

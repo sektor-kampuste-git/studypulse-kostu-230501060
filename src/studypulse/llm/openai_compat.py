@@ -37,11 +37,15 @@ class OpenAICompatibleClient:
         self._reasoning = (
             settings.llm_fallback_reasoning_effort if fallback and settings.llm_fallback_base_url else None
         ) or settings.llm_reasoning_effort
+        # Yedek varsa SDK kendi içinde beklemesin: hız sınırı (429) ya da meşguliyette hata hemen
+        # FallbackClient'a dönsün, istek diğer sağlayıcıya geçsin. Groq ücretsiz katmanında dakikada
+        # 8K token sınırı var; SDK'nın gizli beklemesi bir isteği 15-20 sn'ye uzatıyordu (iz kaydı, 3 Ara).
+        has_backup = bool(settings.llm_fallback_model) and not fallback
         self._client = OpenAI(
             base_url=str(base_url),
             api_key=api_key.get_secret_value(),
             timeout=60,
-            max_retries=2,
+            max_retries=0 if has_backup else 2,
         )
 
     def complete(self, messages: list[Message], *, json_mode: bool = False) -> LLMResponse:
