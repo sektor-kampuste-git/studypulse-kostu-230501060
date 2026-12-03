@@ -25,6 +25,7 @@ from studypulse.rag import (
 )
 from studypulse.schemas import Quiz, Summary
 from studypulse.storage import Answer, Course, Repository, StoredQuestion
+from studypulse.storage.vector import CourseVectorStore
 
 
 @dataclass
@@ -53,14 +54,17 @@ class StudyService:
     def __init__(self, client: LLMClient, embedder: Embedder) -> None:
         """Hizmeti, dışarıdan verilen istemcilerle kurar (testte sahteleri verilir)."""
         self._client = client
+        self._embedder = embedder
         self._retriever = Retriever(embedder)
+        self.course_id: str | None = None
 
     @property
     def has_notes(self) -> bool:
         """En az bir not parçası dizinlenmiş mi?"""
         return len(self._retriever.store) > 0
 
-    def _read(self, files: list[tuple[str, bytes]]) -> tuple[IndexReport, list[Chunk]]:
+    @staticmethod
+    def _parse(files: list[tuple[str, bytes]]) -> tuple[IndexReport, list[Chunk]]:
         report = IndexReport()
         all_chunks: list[Chunk] = []
         for name, data in files:
@@ -71,9 +75,35 @@ class StudyService:
                 continue
             report.files[name] = len(pages)
             all_chunks.extend(chunk_pages(pages))
-        self._retriever.index(all_chunks)
         report.chunks = len(all_chunks)
         return report, all_chunks
+
+    def _read(self, files: list[tuple[str, bytes]]) -> tuple[IndexReport, list[Chunk]]:
+        report, chunks = self._parse(files)
+        self._retriever.index(chunks)
+        return report, chunks
+
+    def open_course(self, repo: Repository, course: Course, files: list[str] | None = None) -> None:
+        """Bundan sonraki özet, sınav ve sohbet işlemleri bu dersin kalıcı kaynaklarını kullanır.
+
+        Args:
+            files: Yalnızca bu dosyalarda ara (None = dersin bütün kaynakları).
+        """
+        self._retriever = Retriever(self._embedder, CourseVectorStore(repo, course.id, files))
+        self.course_id = course.id
+
+    def add_sources(
+        self, repo: Repository, course: Course, files: list[tuple[str, bytes]]
+    ) -> IndexReport:
+        """Derse yeni kaynak ekler; aynı adlı dosya varsa yenisiyle değiştirilir."""
+        report, chunks = self._parse(files)
+        if chunks:
+            existing = {s.file for s in repo.list_sources(course.id)}
+            for name in report.files:
+                if name in existing:
+                    repo.delete_source(course.id, name)
+            repo.add_chunks(course.id, chunks, self._embedder.embed([c.text for c in chunks]))
+        return report
 
     def add_files(self, files: list[tuple[str, bytes]]) -> IndexReport:
         """Dosyaları okuyup dizinler. Hatalı dosya diğerlerini engellemez.
@@ -102,14 +132,17 @@ class StudyService:
             raise ValueError("Ders adı boş olamaz.")
         if exam_date <= today:
             raise ValueError("Sınav tarihi bugünden sonra olmalı.")
-        report, chunks = self._read(files)
+        report, chunks = self._parse(files)
         if not chunks:
             raise ValueError("Okunabilir not bulunamadı. " + " ".join(report.errors))
+        vectors = self._embedder.embed([c.text for c in chunks])
         questions, calls, errors = generate_question_bank(self._client, chunks, target=bank_size)
         if not questions:
             raise ValueError("Soru bankası üretilemedi; biraz sonra tekrar deneyin.")
         course = repo.create_course(name.strip(), exam_date, today)
+        repo.add_chunks(course.id, chunks, vectors)
         saved = repo.add_questions(course.id, questions)
+        self.open_course(repo, course)
         tokens = sum(c.input_tokens + c.output_tokens for c in calls)
         return CourseReport(course, report, saved, tokens, errors)
 

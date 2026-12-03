@@ -3,10 +3,22 @@
 from __future__ import annotations
 
 import uuid
-from datetime import date
+from datetime import date, datetime
 
+import numpy as np
+
+from studypulse.rag.documents import Chunk
+from studypulse.rag.store import InMemoryVectorStore, SearchHit
 from studypulse.schemas import QuizQuestion
-from studypulse.storage.base import Answer, Attempt, Course, DailyResult, StoredQuestion
+from studypulse.storage.base import (
+    Answer,
+    Attempt,
+    Course,
+    DailyResult,
+    SavedItem,
+    SourceInfo,
+    StoredQuestion,
+)
 
 
 class InMemoryRepository:
@@ -18,6 +30,8 @@ class InMemoryRepository:
         self.questions: list[StoredQuestion] = []
         self.attempts: dict[str, list[Attempt]] = {}
         self.results: dict[str, dict[date, DailyResult]] = {}
+        self.stores: dict[str, InMemoryVectorStore] = {}
+        self.items: dict[str, list[SavedItem]] = {}
 
     def list_courses(self) -> list[Course]:
         """Dersleri sınav tarihine göre sıralar."""
@@ -57,3 +71,51 @@ class InMemoryRepository:
         self.results.setdefault(course_id, {})[day] = DailyResult(
             day, len(answers), sum(a.is_correct for a in answers)
         )
+
+    def add_chunks(self, course_id: str, chunks: list[Chunk], vectors: np.ndarray) -> int:
+        """Parçaları dersin bellek içi deposuna ekler."""
+        self.stores.setdefault(course_id, InMemoryVectorStore()).add(chunks, vectors)
+        return len(chunks)
+
+    def match_chunks(
+        self, course_id: str, query: np.ndarray, k: int, files: list[str] | None = None
+    ) -> list[SearchHit]:
+        """Benzerlik araması; dosya filtresi uygulanır."""
+        store = self.stores.get(course_id)
+        if store is None:
+            return []
+        hits = store.search(query, len(store))
+        if files is not None:
+            hits = [h for h in hits if h.chunk.file in files]
+        return hits[:k]
+
+    def list_sources(self, course_id: str) -> list[SourceInfo]:
+        """Dosya başına sayfa ve parça sayısı."""
+        store = self.stores.get(course_id)
+        if store is None:
+            return []
+        info: dict[str, tuple[set[int], int]] = {}
+        for c in store.chunks:
+            pages, count = info.get(c.file, (set(), 0))
+            info[c.file] = (pages | {c.page}, count + 1)
+        return [SourceInfo(f, len(p), n) for f, (p, n) in sorted(info.items())]
+
+    def delete_source(self, course_id: str, file: str) -> None:
+        """Dosyanın parçalarını kaldırır (depoyu kalanlarla yeniden kurar)."""
+        store = self.stores.get(course_id)
+        if store is None or store._vectors is None:
+            return
+        keep = [i for i, c in enumerate(store.chunks) if c.file != file]
+        rebuilt = InMemoryVectorStore()
+        rebuilt.add([store.chunks[i] for i in keep], store._vectors[keep])
+        self.stores[course_id] = rebuilt
+
+    def save_item(self, course_id: str, kind: str, title: str, payload: dict) -> SavedItem:
+        """Çalışmayı kaydeder."""
+        item = SavedItem(str(uuid.uuid4()), kind, title, payload, datetime.now().isoformat())
+        self.items.setdefault(course_id, []).insert(0, item)
+        return item
+
+    def list_items(self, course_id: str) -> list[SavedItem]:
+        """En yeniden eskiye."""
+        return list(self.items.get(course_id, []))

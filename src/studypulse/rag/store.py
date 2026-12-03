@@ -8,6 +8,7 @@ Qdrant veya pgvector ile değiştirilebilir.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import Protocol
 
 import numpy as np
 
@@ -68,10 +69,26 @@ class InMemoryVectorStore:
         return list(self._chunks)
 
 
+class VectorStore(Protocol):
+    """Parça vektörlerini saklayıp benzerlik araması yapan her depo."""
+
+    def __len__(self) -> int:
+        """Depodaki parça sayısı."""
+        ...
+
+    def add(self, chunks: list[Chunk], vectors: np.ndarray) -> None:
+        """Parçaları ekler."""
+        ...
+
+    def search(self, query_vector: np.ndarray, k: int = 5) -> list[SearchHit]:
+        """En benzer ``k`` parça."""
+        ...
+
+
 class Retriever:
     """Gömme istemcisi ile depoyu birleştirir: dizinle ve sorgula."""
 
-    def __init__(self, embedder: Embedder, store: InMemoryVectorStore | None = None) -> None:
+    def __init__(self, embedder: Embedder, store: VectorStore | None = None) -> None:
         """Getiriciyi kurar."""
         self._embedder = embedder
         self.store = store or InMemoryVectorStore()

@@ -9,8 +9,22 @@ from __future__ import annotations
 
 from datetime import date
 
+import numpy as np
+
+from studypulse.rag.documents import Chunk
+from studypulse.rag.store import SearchHit
 from studypulse.schemas import QuizQuestion, SourceRef
-from studypulse.storage.base import Answer, Attempt, Course, DailyResult, StoredQuestion
+from studypulse.storage.base import (
+    Answer,
+    Attempt,
+    Course,
+    DailyResult,
+    SavedItem,
+    SourceInfo,
+    StoredQuestion,
+)
+
+CHUNK_BATCH = 40  # bir istekte gönderilen parça sayısı (vektörler büyük olduğu için küçük tutulur)
 
 
 def _d(value: str) -> date:
@@ -131,3 +145,80 @@ class SupabaseRepository:
             },
             on_conflict="course_id,day",
         ).execute()
+
+    def add_chunks(self, course_id: str, chunks: list[Chunk], vectors: np.ndarray) -> int:
+        """Parçaları vektörleriyle gruplar hâlinde yazar."""
+        rows = [
+            {
+                "course_id": course_id,
+                "file": c.file,
+                "page": c.page,
+                "content": c.text,
+                "embedding": [round(float(x), 6) for x in v],
+            }
+            for c, v in zip(chunks, vectors)
+        ]
+        for i in range(0, len(rows), CHUNK_BATCH):
+            self._db.table("chunks").insert(rows[i : i + CHUNK_BATCH]).execute()
+        return len(rows)
+
+    def match_chunks(
+        self, course_id: str, query: np.ndarray, k: int, files: list[str] | None = None
+    ) -> list[SearchHit]:
+        """Benzerlik araması veritabanındaki ``match_chunks`` fonksiyonuyla yapılır."""
+        rows = (
+            self._db.rpc(
+                "match_chunks",
+                {
+                    "p_course": course_id,
+                    "p_query": [round(float(x), 6) for x in query],
+                    "p_k": k,
+                    "p_files": files,
+                },
+            )
+            .execute()
+            .data
+        )
+        return [
+            SearchHit(Chunk(r["id"], r["file"], r["page"], r["content"]), float(r["similarity"]))
+            for r in rows
+        ]
+
+    def list_sources(self, course_id: str) -> list[SourceInfo]:
+        """``course_sources`` görünümünden dosya listesi."""
+        rows = (
+            self._db.table("course_sources")
+            .select("file, pages, chunks")
+            .eq("course_id", course_id)
+            .order("file")
+            .execute()
+            .data
+        )
+        return [SourceInfo(r["file"], r["pages"], r["chunks"]) for r in rows]
+
+    def delete_source(self, course_id: str, file: str) -> None:
+        """Kaynağın bütün parçalarını siler."""
+        self._db.table("chunks").delete().eq("course_id", course_id).eq("file", file).execute()
+
+    def save_item(self, course_id: str, kind: str, title: str, payload: dict) -> SavedItem:
+        """Çalışmayı ``saved_items`` tablosuna yazar."""
+        row = (
+            self._db.table("saved_items")
+            .insert({"course_id": course_id, "kind": kind, "title": title[:200], "payload": payload})
+            .execute()
+            .data[0]
+        )
+        return SavedItem(row["id"], row["kind"], row["title"], row["payload"], row["created_at"])
+
+    def list_items(self, course_id: str) -> list[SavedItem]:
+        """Son 30 kayıt, en yeniden eskiye."""
+        rows = (
+            self._db.table("saved_items")
+            .select("*")
+            .eq("course_id", course_id)
+            .order("created_at", desc=True)
+            .limit(30)
+            .execute()
+            .data
+        )
+        return [SavedItem(r["id"], r["kind"], r["title"], r["payload"], r["created_at"]) for r in rows]

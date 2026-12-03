@@ -11,6 +11,10 @@ from datetime import date, datetime
 from typing import Protocol
 from zoneinfo import ZoneInfo
 
+import numpy as np
+
+from studypulse.rag.documents import Chunk
+from studypulse.rag.store import SearchHit
 from studypulse.schemas import QuizQuestion
 
 TURKEY = ZoneInfo("Europe/Istanbul")
@@ -59,6 +63,26 @@ class DailyResult:
 
 
 @dataclass(frozen=True)
+class SourceInfo:
+    """Bir derse eklenmiş kaynak dosya."""
+
+    file: str
+    pages: int
+    chunks: int
+
+
+@dataclass(frozen=True)
+class SavedItem:
+    """Kaydedilmiş çalışma: özet, sınav sonucu, bilgi kartları veya plan."""
+
+    id: str
+    kind: str
+    title: str
+    payload: dict
+    created_at: str
+
+
+@dataclass(frozen=True)
 class Answer:
     """Kullanıcının bir soruya verdiği cevap."""
 
@@ -96,4 +120,30 @@ class Repository(Protocol):
 
     def record_test(self, course_id: str, day: date, answers: list[Answer]) -> None:
         """Bir testin cevaplarını ve günlük sonucunu kaydeder."""
+        ...
+
+    def add_chunks(self, course_id: str, chunks: list[Chunk], vectors: np.ndarray) -> int:
+        """Not parçalarını vektörleriyle saklar."""
+        ...
+
+    def match_chunks(
+        self, course_id: str, query: np.ndarray, k: int, files: list[str] | None = None
+    ) -> list[SearchHit]:
+        """Soruya en benzer parçaları (isteğe bağlı olarak yalnızca seçili dosyalarda) bulur."""
+        ...
+
+    def list_sources(self, course_id: str) -> list[SourceInfo]:
+        """Dersin kaynak dosyaları."""
+        ...
+
+    def delete_source(self, course_id: str, file: str) -> None:
+        """Bir kaynağı ve bütün parçalarını siler."""
+        ...
+
+    def save_item(self, course_id: str, kind: str, title: str, payload: dict) -> SavedItem:
+        """Bir çalışmayı kaydeder."""
+        ...
+
+    def list_items(self, course_id: str) -> list[SavedItem]:
+        """Dersin kayıtlı çalışmaları, en yeniden eskiye."""
         ...

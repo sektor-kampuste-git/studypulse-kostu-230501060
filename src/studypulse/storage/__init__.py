@@ -6,6 +6,8 @@ from studypulse.storage.base import (
     Course,
     DailyResult,
     Repository,
+    SavedItem,
+    SourceInfo,
     StoredQuestion,
     today_tr,
 )
@@ -18,6 +20,8 @@ __all__ = [
     "DailyResult",
     "InMemoryRepository",
     "Repository",
+    "SavedItem",
+    "SourceInfo",
     "StoredQuestion",
     "today_tr",
 ]
