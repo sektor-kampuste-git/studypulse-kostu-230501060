@@ -4,6 +4,7 @@ Kullanım (proje kökünden, .env ayarlıyken):
     python evals/run_evals.py            # bütün vakalar
     python evals/run_evals.py A01 Q01    # yalnızca bu vakalar
     python evals/run_evals.py --hakem-yok  # LLM hakemi atla (yalnızca kural tabanlı kontroller)
+    python evals/run_evals.py --esik=80    # geçme oranı %80'in altındaysa çıkış kodu 1 (CI için)
 
 Çıktılar:
     evals/sonuclar/<YYYY-MM-DD>.json  · her vakanın sonucu, token ve süre
@@ -90,6 +91,7 @@ def run_case(case: dict, service: StudyService, repo, docs: dict) -> dict:
 
 def main(selected: list[str]) -> int:
     use_judge = "--hakem-yok" not in selected
+    threshold = next((float(s.split("=", 1)[1]) for s in selected if s.startswith("--esik=")), None)
     selected = [s for s in selected if not s.startswith("--")]
     load_dotenv(ROOT / ".env")
     settings = Settings.from_env()
@@ -152,6 +154,9 @@ def main(selected: list[str]) -> int:
     print(f"| {summary['tarih']} | {summary['model']} | {len(rows)} | {passed}/{len(rows)} | "
           f"{summary['zorlayici_gecen']}/{len(hard)} | {summary['demo_gecen']}/5 | {judge_label} |")
     print(f"\nSonuç dosyası: {out.relative_to(ROOT)}")
+    if threshold is not None and 100 * passed / len(rows) < threshold:
+        print(f"Geçme oranı eşiğin (%{threshold:.0f}) altında.")
+        return 1
     return 0
 
 

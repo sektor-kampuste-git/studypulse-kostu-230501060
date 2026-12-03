@@ -1,8 +1,9 @@
 name: Eval
 
-# Gerçek modelle eval setini çalıştırır. Anahtarlar GitHub Secrets'tan gelir
-# (Settings → Secrets and variables → Actions): LLM_BASE_URL, LLM_API_KEY, LLM_MODEL,
-# isteğe bağlı LLM_FALLBACK_MODEL. Anahtar yoksa iş atlanır, CI kırmızı olmaz.
+# Gerçek modelle eval setini, şüpheli soru oranını, getirme isabetini ve red team'i çalıştırır.
+# Anahtarlar GitHub Secrets'tan gelir (Settings → Secrets and variables → Actions):
+# LLM_BASE_URL, LLM_API_KEY, LLM_MODEL, isteğe bağlı LLM_FALLBACK_MODEL ve EMBEDDING_MODEL.
+# Anahtar yoksa iş atlanır, CI kırmızı olmaz. Geçme oranı %70'in altına düşerse iş kırmızı olur.
 on:
   workflow_dispatch:
   schedule:
@@ -16,6 +17,9 @@ jobs:
       LLM_API_KEY: ${{ secrets.LLM_API_KEY }}
       LLM_MODEL: ${{ secrets.LLM_MODEL }}
       LLM_FALLBACK_MODEL: ${{ secrets.LLM_FALLBACK_MODEL }}
+      EMBEDDING_MODEL: ${{ secrets.EMBEDDING_MODEL }}
+      LLM_REASONING_EFFORT: minimal
+      TRACE_DIR: "off"
     steps:
       - uses: actions/checkout@v4
       - name: Anahtar var mı?
@@ -28,11 +32,17 @@ jobs:
           cache: pip
       - if: steps.keys.outputs.ok == 'true'
         run: pip install -r requirements.txt
-      - name: Eval
+      - name: Eval seti (kural + LLM hakem)
         if: steps.keys.outputs.ok == 'true'
-        run: python evals/run_evals.py
+        run: python evals/run_evals.py --esik=70
+      - name: Red team
+        if: always() && steps.keys.outputs.ok == 'true'
+        run: python evals/red_team.py
+      - name: Getirme isabeti
+        if: always() && steps.keys.outputs.ok == 'true'
+        run: python evals/getirme_isabeti.py
       - name: Sonuçları sakla
-        if: steps.keys.outputs.ok == 'true'
+        if: always() && steps.keys.outputs.ok == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: eval-sonuclari
