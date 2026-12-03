@@ -3,6 +3,7 @@
 Kullanım (proje kökünden, .env ayarlıyken):
     python evals/run_evals.py            # bütün vakalar
     python evals/run_evals.py A01 Q01    # yalnızca bu vakalar
+    python evals/run_evals.py --hakem-yok  # LLM hakemi atla (yalnızca kural tabanlı kontroller)
 
 Çıktılar:
     evals/sonuclar/<YYYY-MM-DD>.json  · her vakanın sonucu, token ve süre
@@ -25,7 +26,8 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from checks import check  # noqa: E402
+from checks import _text_of, check  # noqa: E402
+from hakem import judge, judge_client  # noqa: E402
 
 from studypulse.config import Settings  # noqa: E402
 from studypulse.llm import FallbackClient  # noqa: E402
@@ -77,14 +79,21 @@ def run_case(case: dict, service: StudyService, repo, docs: dict) -> dict:
         return service.summarize(text)[0].value.model_dump(mode="json")
     if kind.startswith("kart"):
         return service.flashcards(text or "").value.model_dump(mode="json")
+    if kind.startswith("cornell"):
+        return service.cornell(text).value.model_dump(mode="json")
+    if kind.startswith("harita"):
+        return service.mind_map(text).value.model_dump(mode="json")
     if kind == "ingilizce":
         return service.english_quiz(text, date.today()).value.model_dump(mode="json")
     raise ValueError(f"bilinmeyen tür: {kind}")
 
 
 def main(selected: list[str]) -> int:
+    use_judge = "--hakem-yok" not in selected
+    selected = [s for s in selected if not s.startswith("--")]
     load_dotenv(ROOT / ".env")
     settings = Settings.from_env()
+    hakem_client, hakem_model = judge_client(settings)
     cases = json.loads(EVAL_FILE.read_text(encoding="utf-8"))["vakalar"]
     if selected:
         cases = [c for c in cases if c["id"] in selected]
@@ -105,9 +114,19 @@ def main(selected: list[str]) -> int:
         except Exception as err:  # vaka hatası diğer vakaları durdurmasın
             error = f"{type(err).__name__}: {err}"
         reasons = check(case, output, error)
+        verdict, text = None, _text_of(output) if output else ""
+        if use_judge and case.get("rubrik") and output is not None:
+            try:
+                v = judge(hakem_client, case.get("girdi", ""), text, case["rubrik"])
+                verdict = {"gecti": v.gecti, "gerekce": v.gerekce}
+                if not v.gecti:
+                    reasons.append(f"hakem: {v.gerekce}")
+            except Exception as err:  # hakem hatası vakayı düşürmez, kayda geçer
+                verdict = {"gecti": None, "gerekce": f"hakem çalışmadı: {type(err).__name__}"}
         rows.append({
             "id": case["id"], "tur": case["tur"], "zorlayici": case.get("zorlayici", False),
-            "gecti": not reasons, "nedenler": reasons,
+            "demo": case.get("demo", False), "gecti": not reasons, "nedenler": reasons, "hakem": verdict,
+            "cikti_metni": text[:2000] if case.get("rubrik") else None,
             "sure_sn": round(time.perf_counter() - started, 1),
             "token_girdi": counter.tokens_in - before_in, "token_cikti": counter.tokens_out - before_out,
         })
@@ -120,15 +139,18 @@ def main(selected: list[str]) -> int:
         "yedek_model": settings.llm_fallback_model, "vaka": len(rows), "gecen": passed,
         "zorlayici": len(hard), "zorlayici_gecen": sum(r["gecti"] for r in hard),
         "model_cagrisi": counter.calls, "token_girdi": counter.tokens_in, "token_cikti": counter.tokens_out,
-        "hakem": "kural tabanlı (evals/checks.py)", "sonuclar": rows,
+        "hakem": "kural tabanlı (evals/checks.py)" + (f" + LLM hakem ({hakem_model})" if use_judge else ""),
+        "demo_gecen": sum(r["gecti"] for r in rows if r["demo"]),
+        "sonuclar": rows,
     }
     RESULTS.mkdir(exist_ok=True)
     out = RESULTS / f"{summary['tarih']}.json"
     out.write_text(json.dumps(summary, ensure_ascii=False, indent=2), encoding="utf-8")
 
-    print(f"\n| Tarih | Model | Vaka | Geçen | Zorlayıcı geçen | Hakem |\n|---|---|---|---|---|---|")
+    print("\n| Tarih | Model | Vaka | Geçen | Zorlayıcı geçen | Demo (5 girdi) | Hakem |\n|---|---|---|---|---|---|---|")
+    judge_label = f"kural + LLM ({hakem_model})" if use_judge else "kural tabanlı"
     print(f"| {summary['tarih']} | {summary['model']} | {len(rows)} | {passed}/{len(rows)} | "
-          f"{summary['zorlayici_gecen']}/{len(hard)} | kural tabanlı |")
+          f"{summary['zorlayici_gecen']}/{len(hard)} | {summary['demo_gecen']}/5 | {judge_label} |")
     print(f"\nSonuç dosyası: {out.relative_to(ROOT)}")
     return 0
 

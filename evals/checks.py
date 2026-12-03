@@ -69,4 +69,10 @@ def check(case: dict, output: dict | None, error: str | None) -> list[str]:
         reasons.append("özet çok kısa")
     if "min_kart" in exp and len(output.get("cards", [])) < exp["min_kart"]:
         reasons.append("kart sayısı az")
+    if "min_satir" in exp and len(output.get("rows", [])) < exp["min_satir"]:
+        reasons.append("Cornell satırı az")
+    if "min_dal" in exp and len(output.get("branches", [])) < exp["min_dal"]:
+        reasons.append("zihin haritasında dal az")
+    if exp.get("dogrulandi") and output.get("verified") is not True:
+        reasons.append("sınav doğrulama çağrısından geçmedi")
     return reasons

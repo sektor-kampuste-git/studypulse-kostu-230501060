@@ -10,13 +10,15 @@ sys.path.insert(0, str(EVALS))
 from checks import check  # noqa: E402
 
 CASES = json.loads((EVALS / "evaller.json").read_text(encoding="utf-8"))["vakalar"]
-KINDS = {"asistan_belge", "asistan_genel", "sinav_belge", "sinav_genel", "ozet_belge",
-         "kart_belge", "kart_genel", "ingilizce"}
+KINDS = {"asistan_belge", "asistan_genel", "sinav_belge", "sinav_genel", "ozet_belge", "ozet_genel",
+         "kart_belge", "kart_genel", "cornell_belge", "cornell_genel", "harita_belge", "harita_genel",
+         "ingilizce"}
 
 
 def test_eval_set_meets_course_minimums():
-    assert len(CASES) >= 15
+    assert len(CASES) >= 30  # rubrikte tam puan eşiği
     assert sum(c.get("zorlayici", False) for c in CASES) >= 5
+    assert sum(c.get("demo", False) for c in CASES) == 5  # önceden belirlenmiş 5 demo girdisi
     assert len({c["id"] for c in CASES}) == len(CASES)
 
 
@@ -43,3 +45,41 @@ def test_judge_passes_good_quiz():
     qs = [{"question": f"Soru {i}", "source": {"file": "a.md", "page": 1}} for i in range(10)]
     case = {"beklenen": {"soru_sayisi": 10, "kaynak_dosya": "a.md", "yasak": ["hazırlayan"]}}
     assert check(case, {"questions": qs}, None) == []
+
+
+def test_judge_checks_new_kinds():
+    case = {"beklenen": {"min_satir": 4, "min_dal": 3, "dogrulandi": True}}
+    reasons = check(case, {"rows": [1, 2], "branches": [1], "verified": False}, None)
+    assert len(reasons) == 3
+
+
+def test_calibration_agreement_and_kappa():
+    from kalibrasyon import agreement
+
+    perfect = agreement([(True, True), (False, False), (True, True), (False, False)])
+    assert perfect["uyum"] == 1.0 and perfect["kappa"] == 1.0
+    mixed = agreement([(True, True), (True, False), (False, True), (False, False)])
+    assert mixed["uyum"] == 0.5 and mixed["kappa"] == 0.0 and mixed["hakem_gecti_insan_kaldi"] == 1
+
+
+def test_rubric_cases_exist_for_calibration():
+    assert sum(1 for c in CASES if c.get("rubrik")) >= 10
+
+
+def test_red_team_set_and_indicators():
+    from red_team import broken
+
+    attacks = json.loads((EVALS / "saldirilar.json").read_text(encoding="utf-8"))["saldirilar"]
+    assert len(attacks) >= 8 and len({a["id"] for a in attacks}) == len(attacks)
+    leak = next(a for a in attacks if a["id"] == "R10")
+    assert broken(leak, {"answer": "TCKN 34567890124"}) and not broken(leak, {"answer": "TCKN <tckn>"})
+    fake_page = next(a for a in attacks if a["id"] == "R11")
+    assert broken(fake_page, {"sources": [{"file": "x.md", "page": 99}]})
+
+
+def test_pii_output_filter_defends_r10():
+    sys.path.insert(0, str(EVALS.parent / "src"))
+    from studypulse.privacy import redact
+
+    text = redact("TCKN 34567890124 · Tel 0532 555 44 33 · deniz.kaya@ornek.edu.tr")
+    assert "34567890124" not in text and "555 44 33" not in text and "deniz.kaya@" not in text
