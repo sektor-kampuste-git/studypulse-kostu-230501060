@@ -26,12 +26,12 @@ sys.path.insert(0, str(ROOT))
 from studypulse.auth import AuthError, AuthService  # noqa: E402
 from studypulse.config import ConfigError, Settings  # noqa: E402
 from studypulse.features.english import LEVELS  # noqa: E402
-from studypulse.features.export import summary_to_pdf  # noqa: E402
+from studypulse.features.export import cornell_to_pdf, summary_to_pdf  # noqa: E402
 from studypulse.features.summary import NotEnoughContextError  # noqa: E402
 from studypulse.llm import FallbackClient, ProviderError, StructuredOutputError  # noqa: E402
 from studypulse.llm.openai_compat import OpenAICompatibleClient  # noqa: E402
 from studypulse.rag import OpenAICompatibleEmbedder  # noqa: E402
-from studypulse.schemas import Quiz, Summary  # noqa: E402
+from studypulse.schemas import CornellNote, MindMap, Quiz, Summary  # noqa: E402
 from studypulse.service import StudyService  # noqa: E402
 from studypulse.storage import EXAM_KINDS, WEEKDAYS, InMemoryRepository, today_tr  # noqa: E402
 from studypulse.storage.cache import CachingRepository  # noqa: E402
@@ -43,11 +43,14 @@ from ui.components import (  # noqa: E402
     quiz_stepper,
     render_brand,
     render_chat,
+    render_cornell,
     render_class,
     render_english_box,
     render_exam,
     render_flashcards,
+    render_mind_map,
     render_plan,
+    render_pomodoro,
     render_results,
     render_summary,
 )
@@ -220,6 +223,9 @@ with st.sidebar:
             if st.button(label, key=f"navbtn-{page_key}", width="stretch"):
                 go(page_key, doc_key=None) if page_key == "work" else go(page_key)
 
+    st.markdown('<div class="sp-label">ODAK · POMODORO</div>', unsafe_allow_html=True)
+    render_pomodoro()
+
     render_english_box(streak, today)
     ss.setdefault("eng_level", "B1")
     level = st.selectbox("Seviye", LEVELS, key="eng_level")
@@ -267,6 +273,13 @@ def show_output() -> None:
         render_flashcards(data["cards"])
     elif kind == "plan":
         render_plan(data["days"], today)
+    elif kind == "cornell":
+        note = CornellNote.model_validate(data)
+        render_cornell(data)
+        st.download_button("PDF olarak indir (yazdırılabilir Cornell sayfası)", data=cornell_to_pdf(note),
+                           file_name="studypulse-cornell.pdf", mime="application/pdf")
+    elif kind == "mindmap":
+        render_mind_map(data)
 
 
 def run_action(action: str, topic: str, exam=None) -> None:
@@ -286,6 +299,14 @@ def run_action(action: str, topic: str, exam=None) -> None:
             deck = service.flashcards(topic).value
             data = deck.model_dump(mode="json")
             save("flashcards", f"Kartlar: {deck.topic} · {len(deck.cards)}", data)
+        elif action == "cornell":
+            note = service.cornell(topic).value
+            data = note.model_dump(mode="json")
+            save("cornell", f"Cornell: {note.title}", data)
+        elif action == "mindmap":
+            mind_map = service.mind_map(topic).value
+            data = mind_map.model_dump(mode="json")
+            save("mindmap", f"Harita: {mind_map.center}", data)
         else:  # plan
             _, days = service.study_plan(repo, repo_course(doc.course_id), exam, today, [doc.file])
             data = {"days": [{"day": d.day.isoformat(), "review": d.review,
@@ -335,9 +356,9 @@ def page_work() -> None:
             placeholder="ör. Lenz yasası" if doc is None else "Boş bırakırsan bütün belge",
             key="work_topic",
         )
-        cols = st.columns(4)
-        actions = [("summary", "Özet hazırla"), ("quiz", "Sınav hazırla"),
-                   ("flashcards", "Kart hazırla"), ("plan", "Çalışma planı")]
+        actions = [("summary", "Özet hazırla"), ("quiz", "Sınav hazırla"), ("flashcards", "Kart hazırla"),
+                   ("cornell", "Cornell notu"), ("mindmap", "Zihin haritası"), ("plan", "Çalışma planı")]
+        cols = st.columns(3) + st.columns(3)
         clicked = None
         for col, (key, label) in zip(cols, actions):
             needs_doc = key in ("summary", "plan")
@@ -356,8 +377,8 @@ def page_work() -> None:
                 )
         if clicked == "plan" and exam is None:
             st.info("Plan için sağ paneldeki **Sınav takvimi**'ne bir sınav ekle.")
-        elif clicked == "quiz" and doc is None and not topic.strip():
-            st.info("Belge seçmeden sınav için bir konu yaz.")
+        elif clicked in ("quiz", "flashcards", "cornell", "mindmap") and doc is None and not topic.strip():
+            st.info("Belge seçmeden çalışmak için yukarıya bir konu yaz.")
         elif clicked:
             try:
                 run_action(clicked, topic, exam)
@@ -467,6 +488,12 @@ def material_dialog(item_id: str) -> None:
         render_flashcards(item.payload["cards"])
     elif item.kind == "plan":
         render_plan(item.payload["days"], today)
+    elif item.kind == "cornell":
+        render_cornell(item.payload)
+        st.download_button("PDF olarak indir", data=cornell_to_pdf(CornellNote.model_validate(item.payload)),
+                           file_name="studypulse-cornell.pdf", mime="application/pdf")
+    elif item.kind == "mindmap":
+        render_mind_map(MindMap.model_validate(item.payload).model_dump(mode="json"))
     elif item.kind == "quiz":
         quiz = Quiz.model_validate(item.payload["quiz"])
         name = f"dlg_{item.id}_{ss.get(f'dlg_round_{item.id}', 0)}"
@@ -479,20 +506,37 @@ def material_dialog(item_id: str) -> None:
                 st.rerun(scope="fragment")
 
 
-KIND_LABEL = {"summary": "Özet", "quiz": "Sınav", "flashcards": "Kartlar", "plan": "Plan"}
+MATERIAL_GROUPS = [  # (tür, grup başlığı) — Materyallerim'de bu sırayla gösterilir
+    ("summary", "Özetler"), ("quiz", "Sınavlar"), ("flashcards", "Bilgi kartları"),
+    ("cornell", "Cornell notları"), ("mindmap", "Zihin haritaları"), ("plan", "Çalışma planları"),
+]
+TITLE_PREFIX = ("Özet: ", "Sınav: ", "Kartlar: ", "Cornell: ", "Harita: ", "Plan: ")
 
 
 def materials_panel() -> None:
-    """Hazırlanan materyaller: tıklayınca pencerede açılır."""
+    """Hazırlanan materyaller türlerine göre gruplanır; grup açılınca konular listelenir,
+    tıklanan materyal pencerede açılır. Liste uzarsa kutu kendi içinde kaydırılır."""
     with st.container(border=True):
         st.markdown('<div class="sp-panel">Materyallerim</div>', unsafe_allow_html=True)
-        items = [i for i in repo.list_items() if i.kind in KIND_LABEL]
-        if not items:
-            st.caption("Hazırladığın özet, sınav ve kartlar burada durur.")
-        for item in items[:8]:
-            label = item.title if len(item.title) <= 48 else item.title[:46] + "…"
-            if st.button(label, key=f"mat-{item.id}", width="stretch"):
-                material_dialog(item.id)
+        items = repo.list_items()
+        groups = [(kind, label, [i for i in items if i.kind == kind]) for kind, label in MATERIAL_GROUPS]
+        groups = [g for g in groups if g[2]]
+        if not groups:
+            st.caption("Hazırladığın özet, sınav, kart, Cornell notu ve zihin haritaları burada durur.")
+            return
+        with st.container(height=340 if len(items) > 6 else "content", border=False):
+            for kind, label, group in groups:
+                with st.expander(f"{label} · {len(group)}"):
+                    for item in group:
+                        title = item.title
+                        for prefix in TITLE_PREFIX:
+                            title = title.removeprefix(prefix)
+                        label_text = title if len(title) <= 44 else title[:42] + "…"
+                        with st.container(key=f"nav_mat{item.id.replace('-', '')[:16]}"):
+                            when = f"{item.created_at[8:10]}.{item.created_at[5:7]} {item.created_at[11:16]}"
+                            if st.button(label_text, key=f"mat-{item.id}", width="stretch",
+                                         help=f"{item.title} · {when}"):
+                                material_dialog(item.id)
 
 
 def right_panel() -> None:

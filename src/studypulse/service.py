@@ -22,6 +22,7 @@ from studypulse.features.chat import ask
 from studypulse.features.english import Streak, english_streak, generate_english_quiz
 from studypulse.features.flashcards import generate_flashcards
 from studypulse.features.general import general_answer, general_flashcards
+from studypulse.features.methods import generate_cornell, generate_mind_map
 from studypulse.features.plan import PlanDay, extract_topics, schedule
 from studypulse.features.quiz import generate_general_quiz, generate_topic_quiz
 from studypulse.features.summary import summarize
@@ -35,7 +36,7 @@ from studypulse.rag import (
     chunk_pages,
     load_document,
 )
-from studypulse.schemas import FlashcardSet, Quiz, Summary, TopicList
+from studypulse.schemas import CornellNote, FlashcardSet, MindMap, Quiz, Summary, TopicList
 from studypulse.storage import Course, Exam, Repository, ScheduleEntry
 from studypulse.storage.vector import CourseVectorStore
 
@@ -255,6 +256,16 @@ class StudyService:
         if self.mode == "general":
             return general_flashcards(self._client, topic, count=count)
         return generate_flashcards(self._client, self._retriever, topic, count=count)
+
+    def cornell(self, topic: str = "") -> StructuredResult[CornellNote]:
+        """Cornell notu (ipucu | not | özet). Belge yoksa konu adından, kaynaksız."""
+        retriever = None if self.mode == "general" else self._retriever
+        return generate_cornell(self._client, retriever, topic)
+
+    def mind_map(self, topic: str = "") -> StructuredResult[MindMap]:
+        """Zihin haritası (merkez → ana dallar → kavramlar). Belge yoksa konu adından, kaynaksız."""
+        retriever = None if self.mode == "general" else self._retriever
+        return generate_mind_map(self._client, retriever, topic)
 
     def study_plan(
         self, repo: Repository, course: Course, exam: Exam, today: date,

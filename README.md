@@ -10,13 +10,16 @@ Kendi ders notlarından çalışan üniversite öğrencileri için, PDF'ten **sa
 | Özet hazırla | Gemini belgeyi okuyup kendi bilgisiyle harmanlar; tek, akıcı metin (alt başlıklar, maddeler, "Sınavda dikkat"); en altta kaynak sayfalar; PDF indir | ✅ | – |
 | Sınav hazırla | 10 soru, soru soru ilerler, açıklamalı sonuç | ✅ kaynaklı | ✅ genel bilgi |
 | Kart hazırla | Kavram ↔ tanım kartları | ✅ kaynaklı | ✅ genel bilgi |
+| Cornell notu | Üçe bölünmüş sayfa: solda soru/ipucu, sağda not, altta özet. **Notları gizle** ile kendini test et; yazdırılabilir PDF | ✅ kaynaklı | ✅ genel bilgi |
+| Zihin haritası | Merkez konu → 3–7 ana dal → kısa kavramlar; dal başına sayfa kaynağı | ✅ kaynaklı | ✅ genel bilgi |
 | Çalışma planı | Seçilen sınava kadar konuları günlere dağıtır (konular modelden, günler koddan) | ✅ | – |
 | Asistan | Her soruya cevap: önce seçili belgede arar (sayfa kaynaklı), yoksa genel bilgiyle | ✅ | ✅ |
+| Pomodoro | Sol panelde 25 dk odak / 5 dk mola (4 turda bir 15 dk); tarayıcıda çalışır, model çağırmaz | – | – |
 | Ders programı | Haftalık gün × saat tablosu, hücreye ders adı yazılır | – | – |
 | Sınav takvimi | Vize/final/quiz/sunum ve kalan gün | – | – |
 | İngilizce alevi | A2–C1, günde 10 soru; bitirince alev yanar, gün kaçarsa söner | – | genel bilgi |
 
-Belge seçiliyken sınav ve kartların **en az %60'ı belgeye dayanır** ve sayfa kaynağı gösterir (kodla denetlenir: `features/grounding.py`); model konuyu daha iyi öğretmek için örnek, uygulama ve bağlam da ekler. Belgeye dayanmayan her öğe **"Model bilgisi · kontrol et"** etiketiyle gösterilir. Hazırlanan materyaller sağdaki **Materyallerim**'de durur, tıklayınca pencerede açılır.
+Belge seçiliyken sınav, kart, Cornell notu ve zihin haritasının **en az %60'ı belgeye dayanır** ve sayfa kaynağı gösterir (kodla denetlenir: `features/grounding.py`); model konuyu daha iyi öğretmek için örnek, uygulama ve bağlam da ekler. Belgeye dayanmayan her öğe **"Model bilgisi · kontrol et"** etiketiyle gösterilir. Hazırlanan materyaller sağdaki **Materyallerim**'de türlerine göre gruplanır (Özetler, Sınavlar, Kartlar, Cornell, Haritalar, Planlar); grup açılınca konular listelenir, tıklanan materyal pencerede açılır.
 
 ## Bağlantılar ve durum
 
@@ -76,7 +79,7 @@ python scripts/baglanti_testi.py   # model bağlantısını dener
 streamlit run app.py
 ```
 
-Veritabanı (isteğe bağlı; olmadan "Girişsiz dene" modu çalışır): Supabase'de bir proje aç, `supabase/migrations/` altındaki üç SQL dosyasını tarih sırasıyla SQL Editor'da çalıştır, `SUPABASE_URL` ve **publishable** anahtarı `.env`'e yaz. Authentication → Email → "Confirm email" prototipte kapalıdır.
+Veritabanı (isteğe bağlı; olmadan "Girişsiz dene" modu çalışır): Supabase'de bir proje aç, `supabase/migrations/` altındaki dört SQL dosyasını tarih sırasıyla SQL Editor'da çalıştır, `SUPABASE_URL` ve **publishable** anahtarı `.env`'e yaz. Authentication → Email → "Confirm email" prototipte kapalıdır.
 
 Testler (ağ bağlantısı gerektirmez): `pytest -q`
 
@@ -156,7 +159,8 @@ Ekip; ürün kararlarını (hedef kullanıcı, akış, tasarım yönü, özellik
 
 1. Canlı demo (Streamlit Community Cloud) ve ilk eval koşusu; CI'da eval (anahtar GitHub Secrets'a eklenince)
 2. Hız: üretim sırasında akış (streaming); aynı belge + konu için önbellek
-3. YKS/LGS: veli onayı (KVKK) ve doğrulanmış soru bankasıyla
+3. Diğer çalışma yöntemleri: Feynman tekniği (öğrenci anlatır, model eksikleri gösterir) ve aralıklı tekrar (bilinmeyen kartlar daha sık gelir)
+4. YKS/LGS: veli onayı (KVKK) ve doğrulanmış soru bankasıyla
 
 ## Lisans
 

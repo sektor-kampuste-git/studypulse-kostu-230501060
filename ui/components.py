@@ -352,3 +352,224 @@ def render_plan(days: list[dict], today: date) -> None:
             f"</div><div>{text}</div></div>",
             unsafe_allow_html=True,
         )
+
+
+def _js_data(value) -> str:
+    """Python verisini <script> içine güvenle gömülecek JSON'a çevirir (``</`` kaçışlanır)."""
+    import json
+
+    return json.dumps(value, ensure_ascii=True).replace("</", "<\\/")
+
+
+CORNELL_HTML = """<!doctype html><html><head><meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:Manrope,sans-serif;color:#141A2B}
+.bar{display:flex;gap:8px;align-items:center;margin-bottom:10px}
+.bar span{font-size:13px;color:#5A6275}
+button{font:inherit;font-weight:700;min-height:38px;padding:0 14px;border-radius:10px;border:1px solid #D5DBE7;
+ background:#fff;color:#141A2B;cursor:pointer}
+button.on{background:#2747D9;border-color:#2747D9;color:#fff}
+.page{border:1px solid #E2E6EF;border-radius:14px;overflow:hidden;background:#fff}
+.row{display:grid;grid-template-columns:30% 70%;border-bottom:1px solid #E2E6EF}
+.cue{padding:12px 14px;font-weight:800;font-size:15px;border-right:2px solid #2747D9;background:#F8F9FC}
+.note{padding:12px 14px;font-size:15px;line-height:1.55;color:#2A3350;cursor:default}
+.head .cue,.head .note{font-size:11px;letter-spacing:.06em;color:#2747D9;font-weight:800;padding:8px 14px}
+.tag{display:inline-block;margin-top:6px;font-size:12px;padding:1px 8px;border-radius:6px;border:1px solid #D5DBE7;color:#5A6275}
+.gen{border:0;background:#FFF3EC;color:#9A3412;font-weight:700}
+.hide .note.closed{color:transparent;background:repeating-linear-gradient(90deg,#EEF1F7 0 12px,#F5F7FB 12px 24px);cursor:pointer}
+.hide .note.closed .tag{visibility:hidden}
+.sum{padding:12px 14px;border-top:2px solid #2747D9}
+.sum b{display:block;font-size:11px;letter-spacing:.06em;color:#2747D9;margin-bottom:4px}
+.sum div{font-size:15px;line-height:1.55}
+</style></head><body>
+<div class="bar"><button id="toggle">Notları gizle (kendini test et)</button><span id="hint"></span></div>
+<div class="page" id="page">
+ <div class="row head"><div class="cue">İPUÇLARI / SORULAR</div><div class="note">NOTLAR</div></div>
+ <div id="rows"></div>
+ <div class="sum"><b>ÖZET</b><div id="sum"></div></div>
+</div>
+<script>
+const data = __DATA__;
+const $ = (id) => document.getElementById(id);
+data.rows.forEach((r) => {
+  const row = document.createElement("div"); row.className = "row";
+  const cue = document.createElement("div"); cue.className = "cue"; cue.textContent = r.cue;
+  const note = document.createElement("div"); note.className = "note closed";
+  const text = document.createElement("div"); text.textContent = r.note;
+  const tag = document.createElement("span");
+  if (r.source) { tag.className = "tag"; tag.textContent = r.source.file + " · s. " + r.source.page; }
+  else { tag.className = "tag gen"; tag.textContent = "Model bilgisi · kontrol et"; }
+  note.append(text, tag);
+  note.onclick = () => note.classList.remove("closed");
+  row.append(cue, note); $("rows").append(row);
+});
+$("sum").textContent = data.summary;
+$("toggle").onclick = () => {
+  const hidden = $("page").classList.toggle("hide");
+  document.querySelectorAll(".note").forEach((n) => n.classList.add("closed"));
+  $("toggle").classList.toggle("on", hidden);
+  $("toggle").textContent = hidden ? "Notları göster" : "Notları gizle (kendini test et)";
+  $("hint").textContent = hidden ? "Soruyu cevapla, sonra notu görmek için gri alana tıkla." : "";
+};
+</script></body></html>"""
+
+
+def render_cornell(note: dict) -> None:
+    """Cornell sayfası: solda ipuçları, sağda notlar, altta özet.
+
+    "Notları gizle" ile sağ sütun kapanır; öğrenci soruyu cevaplayıp tıklayınca o not açılır.
+    Etkileşim tarayıcıda çalışır, sunucuya gitmez.
+    """
+    import streamlit.components.v1 as components
+
+    height = 150 + sum(70 + 22 * (len(r["note"]) // 90) for r in note["rows"]) + 24 * (len(note["summary"]) // 90)
+    components.html(CORNELL_HTML.replace("__DATA__", _js_data(note)), height=min(height, 1400), scrolling=True)
+
+
+MINDMAP_HTML = """<!doctype html><html><head><meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:Manrope,sans-serif;color:#141A2B}
+#map{position:relative;display:flex;align-items:center;gap:36px;padding:10px 4px}
+svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible}
+.side{flex:1;display:flex;flex-direction:column;gap:14px;position:relative;z-index:1}
+.group{display:flex;align-items:center;gap:30px}
+.left .group{flex-direction:row-reverse}
+.center{flex:none;max-width:150px;padding:14px 16px;border-radius:16px;background:#141A2B;color:#fff;
+ font-weight:800;font-size:16px;text-align:center;position:relative;z-index:1}
+.branch{flex:none;width:130px;padding:8px 10px;border-radius:12px;color:#fff;font-weight:800;font-size:13.5px;text-align:center}
+.kids{display:flex;flex-direction:column;gap:5px;flex:1}
+.kid{padding:5px 9px;border-radius:9px;background:#F8F9FC;border:1px solid #E2E6EF;font-size:12.5px;line-height:1.35}
+.left .kid{text-align:right}
+.src{display:block;font-size:10.5px;font-weight:600;opacity:.85;margin-top:2px}
+</style></head><body>
+<div id="map"><svg id="lines"></svg><div class="side left" id="L"></div>
+<div class="center" id="C"></div><div class="side right" id="R"></div></div>
+<script>
+const data = __DATA__;
+const colors = ["#2747D9","#B4441A","#166534","#6B21A8","#8A5A00","#0F766E","#B42318"];
+const $ = (id) => document.getElementById(id);
+$("C").textContent = data.center;
+const half = Math.ceil(data.branches.length / 2);
+const links = [];
+data.branches.forEach((b, i) => {
+  const color = colors[i % colors.length];
+  const group = document.createElement("div"); group.className = "group";
+  const branch = document.createElement("div"); branch.className = "branch"; branch.style.background = color;
+  branch.textContent = b.name;
+  const src = document.createElement("span"); src.className = "src";
+  src.textContent = b.source ? ("s. " + b.source.page) : "model bilgisi";
+  branch.append(src);
+  const kids = document.createElement("div"); kids.className = "kids";
+  b.children.forEach((c) => {
+    const kid = document.createElement("div"); kid.className = "kid"; kid.textContent = c;
+    kid.style[i < half ? "borderLeft" : "borderRight"] = "3px solid " + color;
+    kids.append(kid); links.push([branch, kid, color, 1.6]);
+  });
+  group.append(branch, kids);
+  (i < half ? $("R") : $("L")).append(group);
+  links.push([$("C"), branch, color, 3]);
+});
+function draw() {
+  const box = $("map").getBoundingClientRect(), svg = $("lines");
+  svg.innerHTML = "";
+  links.forEach(([a, b, color, w]) => {
+    const ra = a.getBoundingClientRect(), rb = b.getBoundingClientRect();
+    const right = rb.left > ra.left;
+    const x1 = (right ? ra.right : ra.left) - box.left, y1 = ra.top + ra.height / 2 - box.top;
+    const x2 = (right ? rb.left : rb.right) - box.left, y2 = rb.top + rb.height / 2 - box.top;
+    const mx = (x1 + x2) / 2;
+    const p = document.createElementNS("http://www.w3.org/2000/svg", "path");
+    p.setAttribute("d", `M${x1},${y1} C${mx},${y1} ${mx},${y2} ${x2},${y2}`);
+    p.setAttribute("fill", "none"); p.setAttribute("stroke", color); p.setAttribute("stroke-width", w);
+    p.setAttribute("stroke-linecap", "round");
+    svg.append(p);
+  });
+}
+draw(); window.addEventListener("resize", draw); document.fonts && document.fonts.ready.then(draw);
+</script></body></html>"""
+
+
+def render_mind_map(mind_map: dict) -> None:
+    """Zihin haritası: merkez ortada, dallar iki yana, kavramlar dalların ucunda.
+
+    Yerleşim CSS ile yapılır, bağlantı eğrileri tarayıcıda kutuların konumuna göre çizilir;
+    bu yüzden uzun metinler satır kaydırsa da çizgiler doğru yere bağlanır.
+    """
+    import streamlit.components.v1 as components
+
+    half = (len(mind_map["branches"]) + 1) // 2
+    sides = (mind_map["branches"][:half], mind_map["branches"][half:])
+    rows = max(sum(max(len(b["children"]), 2) for b in side) for side in sides)
+    components.html(MINDMAP_HTML.replace("__DATA__", _js_data(mind_map)), height=60 + rows * 40, scrolling=True)
+
+
+POMODORO_HTML = """<!doctype html><html><head><meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:Manrope,sans-serif;color:#141A2B}
+.box{border:1px solid #E2E6EF;border-radius:14px;padding:10px 12px;background:#fff}
+.top{display:flex;justify-content:space-between;align-items:baseline}
+.t{font-size:11px;font-weight:800;letter-spacing:.06em;color:#5A6275}
+.done{font-size:12px;color:#5A6275}
+.time{font-size:30px;font-weight:800;letter-spacing:-.02em;margin:2px 0 8px}
+.brk .time{color:#166534}
+.row{display:flex;gap:6px}
+button{flex:1;font:inherit;font-weight:700;font-size:13px;min-height:34px;border-radius:9px;border:1px solid #D5DBE7;
+ background:#fff;color:#141A2B;cursor:pointer}
+button.go{background:#2747D9;border-color:#2747D9;color:#fff}
+</style></head><body>
+<div class="box" id="box"><div class="top"><span class="t" id="mode">ODAK · 25 DK</span>
+<span class="done" id="done"></span></div>
+<div class="time" id="time">25:00</div>
+<div class="row"><button class="go" id="start">Başla</button><button id="reset">Sıfırla</button>
+<button id="skip">Mola</button></div></div>
+<script>
+// Durum tarayıcıda saklanır; sayfa yeniden çizilse de sayaç kaldığı yerden devam eder.
+const FOCUS = 25 * 60, SHORT = 5 * 60, LONG = 15 * 60;
+const $ = (id) => document.getElementById(id);
+const store = { get() { try { return JSON.parse(localStorage.getItem("sp_pomo")) || null; } catch (e) { return null; } },
+                set(v) { try { localStorage.setItem("sp_pomo", JSON.stringify(v)); } catch (e) {} } };
+let s = store.get() || { phase: "focus", left: FOCUS, end: null, count: 0, day: "" };
+const today = new Date().toDateString();
+if (s.day !== today) { s.count = 0; s.day = today; }
+const length = (p) => p === "focus" ? FOCUS : (p === "long" ? LONG : SHORT);
+function beep() {
+  try { const a = new AudioContext(), o = a.createOscillator(), g = a.createGain();
+        o.frequency.value = 880; o.connect(g); g.connect(a.destination); g.gain.value = .15;
+        o.start(); o.stop(a.currentTime + .6); } catch (e) {}
+}
+function next() {
+  if (s.phase === "focus") { s.count += 1; s.phase = s.count % 4 === 0 ? "long" : "short"; }
+  else { s.phase = "focus"; }
+  s.left = length(s.phase); s.end = null;
+}
+function render() {
+  const left = s.end ? Math.max(0, Math.round((s.end - Date.now()) / 1000)) : s.left;
+  if (s.end && left === 0) { beep(); next(); store.set(s); return render(); }
+  $("time").textContent = String(Math.floor(left / 60)).padStart(2, "0") + ":" + String(left % 60).padStart(2, "0");
+  const labels = { focus: "ODAK · 25 DK", short: "KISA MOLA · 5 DK", long: "UZUN MOLA · 15 DK" };
+  $("mode").textContent = labels[s.phase];
+  $("box").className = s.phase === "focus" ? "box" : "box brk";
+  $("done").textContent = "Bugün " + s.count + " pomodoro";
+  $("start").textContent = s.end ? "Duraklat" : "Başla";
+  $("skip").textContent = s.phase === "focus" ? "Mola" : "Odak";
+}
+$("start").onclick = () => {
+  if (s.end) { s.left = Math.max(0, Math.round((s.end - Date.now()) / 1000)); s.end = null; }
+  else { s.end = Date.now() + s.left * 1000; }
+  store.set(s); render();
+};
+$("reset").onclick = () => { s.left = length(s.phase); s.end = null; store.set(s); render(); };
+$("skip").onclick = () => { if (s.phase === "focus") { s.phase = "short"; } else { s.phase = "focus"; }
+  s.left = length(s.phase); s.end = null; store.set(s); render(); };
+store.set(s); render(); setInterval(render, 1000);
+</script></body></html>"""
+
+
+def render_pomodoro() -> None:
+    """Pomodoro sayacı (25 dk odak, 5 dk mola, her 4 turda 15 dk). Tamamen tarayıcıda çalışır."""
+    import streamlit.components.v1 as components
+
+    components.html(POMODORO_HTML, height=128)

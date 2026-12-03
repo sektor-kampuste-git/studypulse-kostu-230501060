@@ -200,5 +200,5 @@ class SupabaseRepository:
         query = self._db.table("saved_items").select("*")
         if course_id is not None:
             query = query.eq("course_id", course_id)
-        rows = query.order("created_at", desc=True).limit(30).execute().data
+        rows = query.order("created_at", desc=True).limit(100).execute().data
         return [_item(r) for r in rows]

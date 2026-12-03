@@ -154,3 +154,61 @@ class GeneralAnswer(BaseModel):
     answer: str = Field(min_length=1, max_length=1500)
     confident: bool = Field(description="Model cevabından emin değilse false")
     explanation: str | None = Field(default=None, max_length=350)
+
+
+class CornellRow(BaseModel):
+    """Cornell sayfasının bir satırı: solda ipucu/soru, sağda not."""
+
+    cue: str = Field(min_length=3, max_length=140, description="Sol sütun: soru ya da anahtar kelime")
+    note: str = Field(min_length=10, max_length=500, description="Sağ sütun: kısa, öz not")
+    source: SourceRef | None = None  # model bilgisinden eklenen satırda boş
+
+
+class CornellNote(BaseModel):
+    """Üçe bölünmüş Cornell sayfası: ipuçları, notlar ve alttaki kısa özet.
+
+    Tekrar ederken notlar gizlenir, öğrenci yalnızca ipuçlarına bakarak hatırlamaya çalışır.
+    """
+
+    title: str = Field(min_length=1, max_length=120)
+    rows: list[CornellRow] = Field(min_length=4, max_length=12)
+    summary: str = Field(min_length=60, max_length=700, description="Altta 2-4 cümlelik özet")
+
+    @model_validator(mode="after")
+    def _unique_cues(self) -> CornellNote:
+        """Aynı ipucu iki kez yazılmamalı (tekrar sırasında karışıklık yaratır)."""
+        cues = [r.cue.strip().casefold() for r in self.rows]
+        if len(set(cues)) != len(cues):
+            raise ValueError("aynı ipucu/soru iki kez yazılmış")
+        return self
+
+
+class MindBranch(BaseModel):
+    """Zihin haritasında merkezden çıkan ana dal ve ona bağlı kavramlar."""
+
+    name: str = Field(min_length=2, max_length=60)
+    children: list[str] = Field(min_length=1, max_length=6)
+    source: SourceRef | None = None
+
+    @field_validator("children")
+    @classmethod
+    def _short_children(cls, children: list[str]) -> list[str]:
+        """Alt dallar kısa ve dolu olmalı; haritada uzun cümle okunmaz."""
+        cleaned = [c.strip() for c in children]
+        if any(not 2 <= len(c) <= 80 for c in cleaned):
+            raise ValueError("alt dallar 2-80 karakter olmalı (kısa kavram, cümle değil)")
+        return cleaned
+
+
+class MindMap(BaseModel):
+    """Merkez konu ve 3-7 ana daldan oluşan zihin haritası."""
+
+    center: str = Field(min_length=2, max_length=60)
+    branches: list[MindBranch] = Field(min_length=3, max_length=7)
+
+    @model_validator(mode="after")
+    def _unique_branches(self) -> MindMap:
+        names = [b.name.strip().casefold() for b in self.branches]
+        if len(set(names)) != len(names):
+            raise ValueError("aynı ana dal iki kez yazılmış")
+        return self

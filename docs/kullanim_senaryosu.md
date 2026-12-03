@@ -22,6 +22,8 @@
 |---|---|---|
 | Kitaplığım | PDF/TXT yükle ya da metin yapıştır; ders adı gerekmez, kalıcı saklanır | RAG (pgvector) |
 | Özet / Sınav / Kart | Seçili belgeden, sayfa kaynaklı; belgesiz modda sınav ve kart genel bilgiyle (etiketli) | RAG + tipli çıktı |
+| Cornell notu · Zihin haritası | Çalışma yöntemleri: soru/not/özet sayfası (notları gizleyerek kendini test) ve kavram haritası; belgeden kaynaklı ya da konu adından | RAG + tipli çıktı |
+| Pomodoro | 25/5 dk odak sayacı, tarayıcıda | – |
 | Çalışma planı | Seçilen sınava kadar konuları günlere dağıtır (konular modelden, gün hesabı koddan) | Tipli çıktı |
 | Asistan | Önce belgede arar ve kaynak gösterir; belgede yoksa genel bilgiyle cevaplar | RAG + tipli çıktı |
 | Ders programı · Sınav takvimi | Haftalık tablo ve kalan gün | – |
