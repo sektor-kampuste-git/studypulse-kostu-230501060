@@ -22,7 +22,7 @@ def app(monkeypatch):
         monkeypatch.delenv(key, raising=False)
     for key, value in ENV.items():
         monkeypatch.setenv(key, value)
-    at = AppTest.from_file("app.py", default_timeout=30)
+    at = AppTest.from_file("../app.py", default_timeout=30)
     at.run()
     return at
 
