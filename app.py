@@ -12,6 +12,7 @@ import hashlib
 import html
 import logging
 import sys
+from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
 from pathlib import Path
 
@@ -39,6 +40,7 @@ from studypulse.storage.supabase_repo import SupabaseRepository  # noqa: E402
 from studypulse.tracing import TracingClient, trace_dir_from_env  # noqa: E402
 from ui.components import (  # noqa: E402
     CSS,
+    GENERAL_BANNER,
     course_color,
     legacy_summary_markdown,
     quiz_stepper,
@@ -89,6 +91,12 @@ def _service(settings: Settings) -> StudyService:
     return ss.service
 
 
+@st.cache_resource
+def _executor() -> ThreadPoolExecutor:
+    """Arka plan işleri (sınav doğrulaması) için paylaşılan havuz."""
+    return ThreadPoolExecutor(max_workers=4, thread_name_prefix="dogrulama")
+
+
 def _auth(settings: Settings) -> AuthService | None:
     if not settings.database_enabled:
         return None
@@ -100,6 +108,7 @@ def _auth(settings: Settings) -> AuthService | None:
 try:
     settings = _settings()
     service = _service(settings)
+    ss_tracer = ss.tracer  # arka plan iş parçacığı session_state'e dokunmaz; nesneyi önceden alır
     auth = _auth(settings)
 except (ConfigError, AuthError) as err:
     st.error(f"Ayarlar eksik: {err}. `.env.example` dosyasını `.env` olarak kopyalayın.")
@@ -276,17 +285,22 @@ def show_output() -> None:
         st.download_button("PDF olarak indir", data=summary_to_pdf(summary),
                            file_name="studypulse-ozet.pdf", mime="application/pdf")
     elif kind == "quiz":
-        quiz = Quiz.model_validate(data["quiz"])
-        name = f"quiz_{n}"
-        st.markdown(verification_note(quiz), unsafe_allow_html=True)
-        choices = quiz_stepper(name, "Sınav", quiz.questions)
-        if choices is not None:
-            record_once(name, quiz, choices, data.get("doc_key"))
-            correct = render_results(quiz.questions, choices)
-            st.markdown(f"**{correct}/{len(quiz.questions)} doğru.** Sonucun **Zayıf konularım** raporuna "
-                        "eklendi; sınav sağdaki **Materyallerim**'de duruyor.")
+        run = ss.get("quiz_runs", {}).get(data.get("run"))
+        if run is None:  # eski oturumdan kalan çıktı
+            return
+        with st.container(border=True):
+            st.markdown(f'<div class="sp-panel">{html.escape(run["title"])}</div>'
+                        '<div class="sp-small">Sınav pencerede açıldı. Kapattıysan yeniden açabilirsin; '
+                        "çözünce sonuç <b>Zayıf konularım</b>'a eklenir.</div>", unsafe_allow_html=True)
+            if st.button("Sınavı aç", type="primary", key=f"open-{data['run']}"):
+                quiz_dialog(data["run"])
     elif kind == "flashcards":
-        render_flashcards(data["cards"])
+        with st.container(border=True):
+            st.markdown(f'<div class="sp-panel">{html.escape(data["title"])}</div>'
+                        '<div class="sp-small">Kartlar pencerede açıldı; Materyallerim\'de de duruyor.</div>',
+                        unsafe_allow_html=True)
+            if st.button("Kartları aç", type="primary", key=f"open-{data['item']}"):
+                material_dialog(data["item"])
     elif kind == "plan":
         render_plan(data["days"], today)
     elif kind == "cornell":
@@ -298,12 +312,69 @@ def show_output() -> None:
         render_mind_map(data)
 
 
-def record_once(run_key: str, quiz: Quiz, choices: list, doc_key: str | None) -> None:
+def record_once(run_key: str, quiz: Quiz, choices: list, doc_key: str | None, course_id: str | None = None) -> None:
     """Bir çözümü yalnızca bir kez kaydeder (sayfa yeniden çizilince tekrar yazılmaz)."""
     if not ss.get(f"recorded_{run_key}"):
-        course_id = doc.course_id if doc else service.library(repo).id
+        course_id = course_id or (doc.course_id if doc else service.library(repo).id)
         service.record_attempt(repo, course_id, quiz, choices, doc_key)
         ss[f"recorded_{run_key}"] = True
+
+
+# --- Sınav: hemen göster, doğrulamayı arka planda yap ------------------------------------------
+def _background_check(draft, context):
+    """Arka plan iş parçacığında çalışır: st.* çağırmaz, kendi izini tutar."""
+    with ss_tracer.trace("dogrulama"):
+        return service.check_quiz(draft, context).value
+
+
+def finish_quiz_run(key: str, wait: bool = False) -> None:
+    """Doğrulama bittiyse sonucu sınava uygular ve sınavı Materyallerim'e kaydeder (bir kez)."""
+    run = ss.quiz_runs[key]
+    future = run.get("future")
+    if future is None or run.get("item") or (not wait and not future.done()):
+        return
+    try:
+        run["quiz"] = future.result(timeout=60)
+    except Exception:  # doğrulama hiç bitmediyse sınav doğrulanmamış olarak kaydedilir
+        logging.exception("Arka plan doğrulaması bitmedi")
+        run["quiz"] = run["quiz"].model_copy(update={"verified": False})
+    payload = {"quiz": run["quiz"].model_dump(mode="json"), "topic": run["topic"], "doc_key": run["doc_key"]}
+    run["item"] = repo.save_item(run["course_id"], "quiz", run["title"], payload).id
+
+
+def finish_pending_quizzes() -> None:
+    """Pencere kapatılmış olsa da biten doğrulamaları kaydeder (her sayfa çiziminde)."""
+    for key in list(ss.get("quiz_runs", {})):
+        finish_quiz_run(key)
+
+
+@st.dialog("Sınav", width="large")
+def quiz_dialog(key: str) -> None:
+    """NotebookLM'deki gibi pencerede, soru soru sınav. Doğrulama arka planda sürer."""
+    run = ss.quiz_runs[key]
+    finish_quiz_run(key)
+    quiz: Quiz = run["quiz"]
+    st.markdown(f'<div class="sp-panel">{html.escape(run["title"])}</div>', unsafe_allow_html=True)
+    if all(q.source is None for q in quiz.questions):
+        st.markdown(GENERAL_BANNER, unsafe_allow_html=True)
+    if not run.get("item"):
+        st.caption("Sorular sen çözerken arka planda ikinci bir kontrolden geçiyor.")
+    else:
+        st.markdown(verification_note(quiz), unsafe_allow_html=True)
+    name = f"{key}_{run.get('round', 0)}"
+    choices = quiz_stepper(name, "Sınav", quiz.questions, scope="fragment")
+    if choices is not None:
+        if not run.get("item"):
+            with st.spinner("Kontrol tamamlanıyor..."):
+                finish_quiz_run(key, wait=True)
+            quiz = run["quiz"]
+            st.markdown(verification_note(quiz), unsafe_allow_html=True)
+        record_once(name, quiz, choices, run["doc_key"], run["course_id"])
+        correct = render_results(quiz.questions, choices)
+        st.markdown(f"**{correct}/{len(quiz.questions)} doğru.** Sonucun **Zayıf konularım** raporuna eklendi.")
+        if st.button("Yeniden çöz", key=f"again-{name}"):
+            run["round"] = run.get("round", 0) + 1
+            st.rerun(scope="fragment")
 
 
 def run_action(action: str, topic: str, exam=None) -> None:
@@ -316,14 +387,20 @@ def run_action(action: str, topic: str, exam=None) -> None:
             data = result.value.model_dump(mode="json")
             save("summary", f"Özet: {result.value.title}", data)
         elif action == "quiz":
-            quiz = service.quiz(topic).value
-            data = {"quiz": quiz.model_dump(mode="json"), "topic": topic.strip() or label,
-                    "doc_key": ss.get("doc_key") if doc else None}
-            save("quiz", f"Sınav: {data['topic']} · {len(quiz.questions)} soru", data)
+            draft, context = service.draft_quiz(topic)
+            key = f"quizrun_{n}_{id(draft)}"
+            title = f"Sınav: {topic.strip() or label} · {len(draft.value.questions)} soru"
+            ss.setdefault("quiz_runs", {})[key] = {
+                "quiz": draft.value, "title": title, "topic": topic.strip() or label,
+                "doc_key": ss.get("doc_key") if doc else None,
+                "course_id": doc.course_id if doc else service.library(repo).id,
+                "future": _executor().submit(_background_check, draft, context),
+            }
+            data = {"run": key}
         elif action == "flashcards":
             deck = service.flashcards(topic).value
-            data = deck.model_dump(mode="json")
-            save("flashcards", f"Kartlar: {deck.topic} · {len(deck.cards)}", data)
+            title = f"Kartlar: {deck.topic} · {len(deck.cards)}"
+            data = {"item": save("flashcards", title, deck.model_dump(mode="json")).id, "title": title}
         elif action == "cornell":
             note = service.cornell(topic).value
             data = note.model_dump(mode="json")
@@ -339,6 +416,10 @@ def run_action(action: str, topic: str, exam=None) -> None:
             save("plan", f"Plan: {course_names.get(exam.course_id, '')} {exam.kind} · {doc.file}", data)
     ss.output, ss.output_n = (action, data, n), n
     ss.output_trace = ss.tracer.last.summary()
+    if action == "quiz":  # NotebookLM gibi: sınav ve kartlar pencerede açılır
+        quiz_dialog(data["run"])
+    elif action == "flashcards":
+        material_dialog(data["item"])
 
 
 def repo_course(course_id: str):
@@ -535,6 +616,8 @@ def material_dialog(item_id: str) -> None:
         st.info("Kayıt bulunamadı.")
         return
     st.markdown(f'<div class="sp-panel">{html.escape(item.title)}</div>', unsafe_allow_html=True)
+    if is_general(item):
+        st.markdown(GENERAL_BANNER, unsafe_allow_html=True)
     if item.kind == "summary" and "points" in item.payload:  # eski biçim
         st.markdown(legacy_summary_markdown(item.payload))
     elif item.kind == "summary":
@@ -564,6 +647,17 @@ def material_dialog(item_id: str) -> None:
             if st.button("Yeniden çöz"):
                 ss[f"dlg_round_{item.id}"] = ss.get(f"dlg_round_{item.id}", 0) + 1
                 st.rerun(scope="fragment")
+
+
+def is_general(item) -> bool:
+    """Materyalin tamamı belgesiz (genel bilgi) mi? O zaman öğe öğe etiket yerine tek uyarı."""
+    p = item.payload
+    parts = {"quiz": lambda: p["quiz"]["questions"], "flashcards": lambda: p["cards"],
+             "cornell": lambda: p["rows"], "mindmap": lambda: p["branches"]}
+    try:
+        return item.kind in parts and all(not x.get("source") for x in parts[item.kind]())
+    except (KeyError, TypeError):
+        return False
 
 
 MATERIAL_GROUPS = [  # (tür, grup başlığı) — Materyallerim'de bu sırayla gösterilir
@@ -643,6 +737,7 @@ def right_panel() -> None:
 
 
 # --- Yerleşim --------------------------------------------------------------------------
+finish_pending_quizzes()
 main, right = st.columns([2.7, 1], gap="large")
 with right:
     materials_panel()

@@ -16,6 +16,8 @@ from studypulse.schemas import QuizQuestion
 BLUE, FLAME, INK, MUTED = "#2747D9", "#F06A2A", "#141A2B", "#5A6275"
 COURSE_COLORS = ["#B4441A", "#2747D9", "#166534", "#6B21A8", "#8A5A00", "#0F766E"]
 GENERAL_TAG = '<span class="sp-gen">Model bilgisi · kontrol et</span>'
+GENERAL_BANNER = ('<div class="sp-warn">Bu içerik bir belgeye değil, modelin genel bilgisine dayanır; '
+                  "önemli bilgileri ders kaynağınla karşılaştır.</div>")
 
 CSS = """
 <style>
@@ -60,7 +62,7 @@ CSS = """
 .sp-muted {color: #5A6275; font-size: 13px;}
 .sp-panel {font-size: 15px; font-weight: 800; color: #141A2B; margin-bottom: 2px;}
 .sp-warn {font-size: 12px; color: #9A3412; background: #FFF3EC; border-radius: 8px; padding: 8px 10px;}
-.sp-gen {display: inline-block; font-size: 12px; font-weight: 700; color: #9A3412; background: #FFF3EC;
+.sp-gen {display: inline-block; font-size: 12px; font-weight: 600; color: #9A3412; background: #FFF8F3;
          border-radius: 6px; padding: 1px 8px; margin: 6px 6px 0 0;}
 
 .sp-class {display: flex; gap: 10px; padding: 9px 10px; border-radius: 12px; background: #F8F9FC; margin-bottom: 6px;}
@@ -112,10 +114,14 @@ def course_color(index: int) -> str:
     return COURSE_COLORS[index % len(COURSE_COLORS)]
 
 
-def src_tag(source) -> str:
-    """Kaynak etiketi; kaynak yoksa genel bilgi uyarısı."""
+def src_tag(source, all_general: bool = False) -> str:
+    """Kaynak etiketi; kaynak yoksa genel bilgi uyarısı.
+
+    ``all_general``: çıktının tamamı belgesiz (genel bilgi) üretildiyse her öğeye etiket konmaz;
+    bunun yerine çıktının üstünde tek bir uyarı gösterilir (``GENERAL_BANNER``).
+    """
     if source is None:
-        return GENERAL_TAG
+        return "" if all_general else GENERAL_TAG
     return f'<span class="sp-tag">{html.escape(source.file)} · s. {source.page}</span>'
 
 
@@ -197,25 +203,32 @@ def quiz_stepper(
     with st.container(border=True):
         st.markdown(
             f'<div class="sp-row"><span class="sp-pill">{html.escape(label)} · {i + 1} / '
-            f"{len(questions)}</span>{src_tag(q.source)}</div>"
+            f"{len(questions)}</span>{src_tag(q.source, all(x.source is None for x in questions))}</div>"
             f'<div class="sp-q">{html.escape(q.question)}</div>',
             unsafe_allow_html=True,
         )
         with st.container(key=f"opts_{name}"):
-            cols = st.columns(2)
+            # Pencerede şıklar NotebookLM'deki gibi alt alta; sayfada iki sütun
+            cols = st.columns(1 if scope == "fragment" else 2)
             for j, option in enumerate(q.options):
-                with cols[j % 2]:
+                with cols[j % len(cols)]:
                     if st.button(f"**{'ABCD'[j]}**  {option}", key=f"{name}-{i}-{j}", width="stretch"):
                         progress["answers"].append(j)
                         progress["i"] += 1
                         st.rerun(scope=scope)
-        st.progress(i / len(questions))
+        bar, back = st.columns([5, 1], vertical_alignment="center")
+        bar.progress(i / len(questions))
+        if i > 0 and back.button("Önceki", key=f"{name}-back-{i}"):
+            progress["answers"].pop()
+            progress["i"] -= 1
+            st.rerun(scope=scope)
     return None
 
 
 def render_results(questions: list[QuizQuestion], choices: list[int | None]) -> int:
     """Doğru/yanlış, açıklama ve kaynak; doğru sayısını döndürür."""
     correct = 0
+    all_general = all(q.source is None for q in questions)
     for i, (q, chosen) in enumerate(zip(questions, choices), start=1):
         ok = chosen == q.correct_index
         correct += ok
@@ -223,7 +236,7 @@ def render_results(questions: list[QuizQuestion], choices: list[int | None]) -> 
         st.markdown(
             f'<div class="sp-point"><b>{i}. {html.escape(q.question)}</b><br>{mark} · '
             f"Doğru cevap: {html.escape(q.options[q.correct_index])}<br>"
-            f'<span class="sp-muted">{html.escape(q.explanation)}</span><br>{src_tag(q.source)}'
+            f'<span class="sp-muted">{html.escape(q.explanation)}</span><br>{src_tag(q.source, all_general)}'
             + (f'<span class="sp-gen">Şüpheli soru · {html.escape(q.flag)}</span>' if q.flag else "")
             + "</div>",
             unsafe_allow_html=True,
@@ -309,12 +322,14 @@ button:disabled{opacity:.4;cursor:default}
 <span class="count" id="count"></span><button id="next">Sonraki</button></div>
 <script>
 const cards = __CARDS__; let i = 0;
+const allGeneral = cards.every((c) => !c.source);
 const $ = (id) => document.getElementById(id);
 function show() {
   const c = cards[i]; $("card").classList.remove("flip");
   $("front").textContent = c.front; $("back").textContent = c.back;
   const tag = $("tag");
   if (c.source) { tag.textContent = c.source.file + " · s. " + c.source.page; tag.className = "tag"; }
+  else if (allGeneral) { tag.textContent = ""; tag.className = ""; }
   else { tag.textContent = "Model bilgisi · kontrol et"; tag.className = "tag gen"; }
   $("count").textContent = (i + 1) + " / " + cards.length;
   $("prev").disabled = i === 0; $("next").disabled = i === cards.length - 1;
@@ -408,7 +423,7 @@ data.rows.forEach((r) => {
   const text = document.createElement("div"); text.textContent = r.note;
   const tag = document.createElement("span");
   if (r.source) { tag.className = "tag"; tag.textContent = r.source.file + " · s. " + r.source.page; }
-  else { tag.className = "tag gen"; tag.textContent = "Model bilgisi · kontrol et"; }
+  else if (!data.rows.every((x) => !x.source)) { tag.className = "tag gen"; tag.textContent = "Model bilgisi · kontrol et"; }
   note.append(text, tag);
   note.onclick = () => note.classList.remove("closed");
   row.append(cue, note); $("rows").append(row);
@@ -468,7 +483,8 @@ data.branches.forEach((b, i) => {
   const branch = document.createElement("div"); branch.className = "branch"; branch.style.background = color;
   branch.textContent = b.name;
   const src = document.createElement("span"); src.className = "src";
-  src.textContent = b.source ? ("s. " + b.source.page) : "model bilgisi";
+  const allGeneral = data.branches.every((x) => !x.source);
+  src.textContent = b.source ? ("s. " + b.source.page) : (allGeneral ? "" : "model bilgisi");
   branch.append(src);
   const kids = document.createElement("div"); kids.className = "kids";
   b.children.forEach((c) => {
@@ -540,7 +556,7 @@ const FOCUS = 25 * 60, SHORT = 5 * 60, LONG = 15 * 60;
 const $ = (id) => document.getElementById(id);
 const store = { get() { try { return JSON.parse(localStorage.getItem("sp_pomo")) || null; } catch (e) { return null; } },
                 set(v) { try { localStorage.setItem("sp_pomo", JSON.stringify(v)); } catch (e) {} } };
-let s = store.get() || { phase: "focus", left: FOCUS, end: null, count: 0, day: "" };
+let s = store.get() || { phase: "focus", left: FOCUS, end: null, count: 0, day: "", paused: null };
 const today = new Date().toDateString();
 if (s.day !== today) { s.count = 0; s.day = today; }
 const length = (p) => p === "focus" ? FOCUS : (p === "long" ? LONG : SHORT);
@@ -549,13 +565,14 @@ function beep() {
         o.frequency.value = 880; o.connect(g); g.connect(a.destination); g.gain.value = .15;
         o.start(); o.stop(a.currentTime + .6); } catch (e) {}
 }
-function next() {
+function remaining() { return s.end ? Math.max(0, Math.round((s.end - Date.now()) / 1000)) : s.left; }
+function next() {  // süre doldu: odak bitince sayılır ve molaya geçilir; mola bitince yeni odak
   if (s.phase === "focus") { s.count += 1; s.phase = s.count % 4 === 0 ? "long" : "short"; }
   else { s.phase = "focus"; }
-  s.left = length(s.phase); s.end = null;
+  s.left = length(s.phase); s.end = null; s.paused = null;
 }
 function render() {
-  const left = s.end ? Math.max(0, Math.round((s.end - Date.now()) / 1000)) : s.left;
+  const left = remaining();
   if (s.end && left === 0) { beep(); next(); store.set(s); return render(); }
   $("time").textContent = String(Math.floor(left / 60)).padStart(2, "0") + ":" + String(left % 60).padStart(2, "0");
   const labels = { focus: "ODAK · 25 DK", short: "KISA MOLA · 5 DK", long: "UZUN MOLA · 15 DK" };
@@ -563,7 +580,7 @@ function render() {
   $("box").className = s.phase === "focus" ? "box" : "box brk";
   $("done").textContent = "Bugün " + s.count + " pomodoro";
   $("start").textContent = s.end ? "Duraklat" : "Başla";
-  $("skip").textContent = s.phase === "focus" ? "Mola" : "Odak";
+  $("skip").textContent = s.phase === "focus" ? "Mola ver" : "Molayı bitir";
 }
 $("start").onclick = () => {
   if (s.end) { s.left = Math.max(0, Math.round((s.end - Date.now()) / 1000)); s.end = null; }
@@ -571,8 +588,16 @@ $("start").onclick = () => {
   store.set(s); render();
 };
 $("reset").onclick = () => { s.left = length(s.phase); s.end = null; store.set(s); render(); };
-$("skip").onclick = () => { if (s.phase === "focus") { s.phase = "short"; } else { s.phase = "focus"; }
-  s.left = length(s.phase); s.end = null; store.set(s); render(); };
+$("skip").onclick = () => {
+  const wasRunning = Boolean(s.end);
+  if (s.phase === "focus") {          // odağı yarıda kes: kalan süre saklanır, 5 dk mola başlar
+    s.paused = remaining(); s.phase = "short"; s.left = SHORT;
+  } else {                            // molayı bitir: yarıda kalan odak kaldığı yerden sürer
+    s.phase = "focus"; s.left = s.paused || FOCUS; s.paused = null;
+  }
+  s.end = wasRunning ? Date.now() + s.left * 1000 : null;
+  store.set(s); render();
+};
 store.set(s); render(); setInterval(render, 1000);
 </script></body></html>"""
 

@@ -57,3 +57,38 @@ def test_new_study_method_buttons_and_pomodoro(app):
     assert {"Cornell notu", "Zihin haritası", "Özet hazırla", "Sınav hazırla"} <= labels
     text = " ".join(m.value for m in app.sidebar.markdown)
     assert "POMODORO" in text
+
+
+def _fake_complete(self, messages, *, json_mode=False):
+    """Ağa çıkmadan: sistem istemine göre sınav, doğrulama ya da kart JSON'u döndürür."""
+    import json
+
+    from studypulse.llm import LLMResponse
+
+    system = messages[0]["content"]
+    if "denetleyen" in system:
+        body = {"checks": [{"index": i, "ok": True} for i in range(10)]}
+    elif "bilgi kartı" in system:
+        body = {"topic": "Fotosentez", "cards": [{"front": f"Kavram {i}", "back": "Kısa tanım metni."} for i in range(4)]}
+    else:
+        body = {"topic": "Fotosentez", "questions": [
+            {"question": f"Örnek soru numarası {i}?", "options": ["Bir", "İki", "Üç", "Dört"],
+             "correct_index": i % 4, "explanation": "Kısa açıklama metni."} for i in range(10)]}
+    return LLMResponse(text=json.dumps(body), model="fake", input_tokens=10, output_tokens=5)
+
+
+def test_quiz_and_cards_open_in_window_without_errors(app, monkeypatch, tmp_path):
+    from studypulse.llm.openai_compat import OpenAICompatibleClient
+
+    monkeypatch.setattr(OpenAICompatibleClient, "complete", _fake_complete)
+    monkeypatch.setenv("TRACE_DIR", str(tmp_path))
+    next(b for b in app.button if b.label == "Girişsiz dene").click().run()
+    app.text_input(key="work_topic").input("Fotosentez").run()
+    next(b for b in app.button if b.label == "Sınav hazırla").click().run()
+    assert not app.exception
+    labels = {b.label for b in app.button}
+    assert "Sınavı aç" in labels
+    text = " ".join(m.value for m in app.markdown) + " ".join(c.value for c in app.caption)
+    assert "Yapay zekâ ile üretildi" in text
+    next(b for b in app.button if b.label == "Kart hazırla").click().run()
+    assert not app.exception and "Kartları aç" in {b.label for b in app.button}

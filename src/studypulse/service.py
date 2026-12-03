@@ -254,11 +254,22 @@ class StudyService:
 
         Doğrulayıcının şüpheli bulduğu soruların ``flag`` alanı dolar (bkz. ``features.verify``).
         """
+        result, context = self.draft_quiz(topic, count)
+        return self.check_quiz(result, context) if check else result
+
+    def draft_quiz(self, topic: str, count: int = 10) -> tuple[StructuredResult[Quiz], str | None]:
+        """Doğrulanmamış sınav ve doğrulama için kullanılacak bağlam (genel modda None).
+
+        Arayüz sınavı hemen gösterir, ``check_quiz``'i arka planda çalıştırır: öğrenci soruları
+        çözerken doğrulama biter, böylece bekleme süresi doğrulama kadar kısalır.
+        """
         if self.mode == "general":
-            result, context = generate_general_quiz(self._client, topic, count=count), None
-        else:
-            result, context = topic_quiz_with_context(self._client, self._retriever, topic, count=count)
-        return verify(self._client, result, context) if check else result
+            return generate_general_quiz(self._client, topic, count=count), None
+        return topic_quiz_with_context(self._client, self._retriever, topic, count=count)
+
+    def check_quiz(self, result: StructuredResult[Quiz], context: str | None) -> StructuredResult[Quiz]:
+        """Doğrulama çağrısı (``features.verify``); başarısız olursa ``verified=False`` döner."""
+        return verify(self._client, result, context)
 
     @staticmethod
     def record_attempt(

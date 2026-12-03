@@ -107,3 +107,24 @@ def test_weak_topics_merge_case_insensitively():
                 {"answers": [{"topic": "Lenz yasası", "correct": False, "suspect": False}]}]
     stats = weak_topics(attempts)
     assert len(stats) == 1 and stats[0].total == 2
+
+
+def test_draft_then_check_in_background_thread():
+    from concurrent.futures import ThreadPoolExecutor
+
+    from studypulse.tracing import TracingClient
+
+    tracer = TracingClient(FakeLLM([quiz_json(10), review_json(10, bad={4})]))
+    service = StudyService(tracer, FakeEmbedder())
+    service.use_general()
+    with tracer.trace("sinav"):
+        draft, context = service.draft_quiz("Termodinamik")
+    assert draft.value.verified is None and tracer.last.name == "sinav"
+
+    def background():
+        with tracer.trace("dogrulama"):
+            return service.check_quiz(draft, context).value
+
+    checked = ThreadPoolExecutor(1).submit(background).result()
+    assert checked.verified and checked.questions[4].flag
+    assert tracer.last.name == "sinav"  # arka plan işi ana iş parçacığının izini bozmaz

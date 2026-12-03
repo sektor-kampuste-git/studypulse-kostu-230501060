@@ -17,6 +17,7 @@ import hashlib
 import json
 import logging
 import os
+import threading
 import time
 import uuid
 from contextlib import contextmanager
@@ -99,14 +100,23 @@ class TracingClient:
     def __init__(self, inner: LLMClient, directory: Path | None = None) -> None:
         self.inner = inner
         self.directory = directory
-        self.current: Trace | None = None
-        self.last: Trace | None = None
+        self._local = threading.local()  # arka plan işlemleri (ör. doğrulama) kendi izini tutar
+
+    @property
+    def current(self) -> Trace | None:
+        """Bu iş parçacığında açık olan işlem."""
+        return getattr(self._local, "current", None)
+
+    @property
+    def last(self) -> Trace | None:
+        """Bu iş parçacığında son biten işlem (arayüzdeki süre/token satırı için)."""
+        return getattr(self._local, "last", None)
 
     @contextmanager
     def trace(self, name: str, user_input: str = ""):
         """``with client.trace("sinav", konu):`` bloğundaki bütün çağrıları tek işlemde toplar."""
         trace = Trace(name, user_input=mask(user_input))
-        self.current, started = trace, time.perf_counter()
+        self._local.current, started = trace, time.perf_counter()
         try:
             yield trace
         except Exception as err:
@@ -114,7 +124,7 @@ class TracingClient:
             raise
         finally:
             trace.ms = round((time.perf_counter() - started) * 1000)
-            self.current, self.last = None, trace
+            self._local.current, self._local.last = None, trace
             self._write(trace)
 
     def complete(self, messages: list[Message], *, json_mode: bool = False) -> LLMResponse:
