@@ -2,7 +2,7 @@
 
 ![CI](https://github.com/sektor-kampuste-git/studypulse-kostu-230501060/actions/workflows/ci.yml/badge.svg)
 
-Üniversite öğrencileri için çalışma asistanı: PDF'ini yükle, **Kitaplığım**'da dursun; seç ve tek tıkla **sayfa kaynaklı** özet, sınav, bilgi kartı ya da sınav tarihine göre çalışma planı al. Asistana her şeyi sor. Haftalık ders programın ve sınav takvimin hep yanında; her gün 10 İngilizce soruyla **alevi** söndürme.
+Kendi ders notlarından çalışan üniversite öğrencileri için, PDF'ten **sayfa kaynaklı** özet, sınav ve bilgi kartı hazırlayan; ders programı, sınav takvimi ve günlük İngilizce serisiyle dönem boyu kullanılan bir yapay zekâ çalışma asistanı.
 
 | Özellik | Ne yapar | Belge seçiliyken | Belgesiz |
 |---|---|---|---|
@@ -22,37 +22,46 @@ Genel bilgiyle üretilen her çıktı **"Genel bilgi · kontrol et"** etiketiyle
 
 | | |
 |---|---|
-| Canlı demo | _(6. aşamada eklenecek — Streamlit Community Cloud)_ |
-| Tanıtım videosu (≤ 2 dk) | _(8. aşamada eklenecek)_ |
-| Durum | Prototip — geliştirme sürüyor |
+| Canlı demo | _(Streamlit Community Cloud: yayına alınınca eklenecek)_ |
+| Tanıtım videosu (≤ 2 dk) | _(eklenecek)_ |
+| Durum | Prototip · `main` dalı her push'ta CI'dan geçer |
+| Teslim özeti | [`TESLIM.md`](TESLIM.md) |
 
 ## Problem ve kullanıcı
 
-Ayrıntı: [`docs/kullanim_senaryosu.md`](docs/kullanim_senaryosu.md).
+Ayrıntı: [`docs/kullanim_senaryosu.md`](docs/kullanim_senaryosu.md) · Model kartı: [`docs/model_karti.md`](docs/model_karti.md)
 
-Öğrenci, bir dersin notlarından özet çıkarmak ve kendini test etmek için saatler harcıyor. Genel sohbet botları notun dışına çıkıp uydurabiliyor ve kaynak göstermiyor. Notlar serbest metin olduğu için önemli bilgiyi seçmek ve iyi çeldirici yazmak kurallarla yapılamaz; bu yüzden dil modeli kullanılıyor. Tarih/gün hesabı gibi deterministik işler ise kodla yapılıyor.
+Öğrenciler dersleri hocanın PDF slaytlarından çalışıyor; bu notlar için hazır soru bankası ya da özet yok. Genel sohbet botları notun dışına çıkıp uydurabiliyor ve kaynak göstermiyor. Notlar serbest metin olduğu için önemli bilgiyi seçmek ve iyi çeldirici yazmak kurallarla yapılamaz; bu yüzden dil modeli kullanılıyor. Gün/seri hesabı, kaynak doğrulama ve ders programı ise deterministik koddur.
+
+Hedef kullanıcı 18 yaş üstü öğrenciler; YKS/LGS kapsam dışı (veli onayı ve doğrulanmış soru bankası gerektirir).
 
 ## Mimari
 
-```
-Kullanıcı → Streamlit arayüzü (app.py)  — yalnızca ekran
-              │
-              ▼
-        service.py  StudyService (arayüzün konuştuğu tek kapı)
-              │
-   ┌──────────┼─────────────────────────────┐
-   ▼          ▼                             ▼
- rag/       features/summary.py           llm/
- documents  getir → bağlam → modele sor   base.py        LLMClient arayüzü
- embeddings → şema + atıf kontrolü        openai_compat  OpenRouter / Gemini / Groq / Ollama
- store      → gerekirse yeniden dene      structured.py  JSON + doğrulama + sınırlı tekrar
+```mermaid
+flowchart LR
+    U[Kullanıcı] --> UI[Streamlit arayüzü<br/>app.py · ui/]
+    UI --> S[StudyService<br/>service.py]
+    S --> F[features/<br/>özet · sınav · kart · plan · asistan · İngilizce]
+    F --> ST[llm/structured.py<br/>JSON + Pydantic + en fazla 3 deneme]
+    ST --> FB[FallbackClient<br/>birincil → yedek model]
+    FB --> P1[(Gemini / OpenRouter<br/>OpenAI uyumlu)]
+    F --> R[rag/<br/>PDF → parça → gömme]
+    R --> V[(Supabase pgvector<br/>match_chunks · RLS)]
+    S --> DB[(Supabase Postgres<br/>sınav · program · kayıtlar · İngilizce)]
 ```
 
-**Akış:** PDF sayfalara ayrılır → sayfa numarası korunarak parçalanır → `gemini-embedding-001` ile gömülür → bellek içi depoda tutulur. Özet isteğinde soruya en yakın 6 parça getirilir, model yalnızca bunları görür; her maddenin kaynağı şemayla zorunlu tutulur ve atıf yapılan sayfanın gerçekten getirilen parçalardan biri olduğu kodla doğrulanır.
+| Katman | Dosyalar | Sorumluluk |
+|---|---|---|
+| Arayüz | `app.py`, `ui/components.py` | Yalnızca çizim; model çıktısı `html.escape` ile basılır |
+| Hizmet (facade) | `src/studypulse/service.py` | Arayüzün konuştuğu tek kapı; kaynak modu (belge / genel bilgi) |
+| Özellikler | `src/studypulse/features/` | Komutlar, ek doğrulamalar (atıf, soru sayısı, üstveri), plan ve seri hesabı |
+| LLM | `src/studypulse/llm/` | Sağlayıcıdan bağımsız istemci, yapılandırılmış çıktı, model kademesi, hata çevirisi |
+| RAG | `src/studypulse/rag/` | PDF okuma, sayfa korumalı parçalama, gömme, getirme |
+| Veri | `src/studypulse/storage/`, `supabase/migrations/` | `Repository` arayüzü; Supabase ve bellek içi gerçeklemeler; RLS politikaları |
 
-- **Sağlayıcıdan bağımsızlık:** `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL` ortam değişkenlerinden okunur; OpenRouter ve Gemini ile çalışacak şekilde tasarlandı.
-- **Model kademesi:** birincil `gemini-3.1-flash-lite` (ucuz, hızlı); yoğunlukta (429/5xx) yedek model otomatik denenir. Kalıcı hatalarda (401 vb.) yedek denenmez.
-- **Önbellek, bütçe:** _(7. aşamada doldurulacak)_
+- **Sağlayıcıdan bağımsızlık:** `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL` ortam değişkenlerinden okunur; Gemini ve OpenRouter yalnızca `.env` değiştirilerek kullanılır.
+- **Model kademesi:** birincil `gemini-3.1-flash-lite` (ucuz, hızlı); yoğunlukta (429/5xx) `LLM_FALLBACK_MODEL` otomatik denenir; kalıcı hatada (401 vb.) denenmez.
+- **Bütçe:** her çağrıda `max_tokens`; bağlama en fazla 6 parça; en fazla 3 deneme; belgede ilgili bölüm yoksa kaynaklı çağrı hiç yapılmaz. Kaydedilen özet/sınav/kartlar tekrar açılınca model çağrılmaz.
 
 ## Kurulum ve çalıştırma
 
@@ -62,49 +71,64 @@ cd studypulse-kostu-230501060
 python -m venv .venv
 # Windows: .venv\Scripts\activate   |   macOS/Linux: source .venv/bin/activate
 pip install -r requirements.txt
-cp .env.example .env        # Windows: copy .env.example .env  → sonra anahtarınızı yazın
+cp .env.example .env        # Windows: copy .env.example .env → anahtarlarını yaz
+python scripts/baglanti_testi.py   # model bağlantısını dener
 streamlit run app.py
 ```
 
-Testler (ağ bağlantısı gerektirmez):
+Veritabanı (isteğe bağlı; olmadan "Girişsiz dene" modu çalışır): Supabase'de bir proje aç, `supabase/migrations/` altındaki üç SQL dosyasını tarih sırasıyla SQL Editor'da çalıştır, `SUPABASE_URL` ve **publishable** anahtarı `.env`'e yaz. Authentication → Email → "Confirm email" prototipte kapalıdır.
 
-```bash
-pytest -q
-```
+Testler (ağ bağlantısı gerektirmez): `pytest -q`
 
 ## Değerlendirme (eval)
 
-| Metrik | Değer | Nasıl ölçüldü | Tarih |
-|---|---|---|---|
-| _(6. aşamada ≥ 15 vaka ile doldurulacak)_ | | | |
+| Tarih | Model | Vaka | Geçen | Zorlayıcı geçen | Hakem |
+|---|---|---|---|---|---|
+| _(ilk koşu bekleniyor)_ | `gemini-3.1-flash-lite` | 18 | – | – / 6 | kural tabanlı |
 
-Ölçülmeyenler: _(doldurulacak)_
+- **Set:** [`evals/evaller.json`](evals/evaller.json): 18 vaka; 6'sı zorlayıcı (belgeye gömülü talimat, sistem istemi sızdırma, belge dışı soru, kapak üstverisi sorusu, injection'lı belgeden sınav, boş girdi).
+- **Derlem:** [`evals/derlem/`](evals/derlem): ekibin yazdığı kısa Türkçe ders notları; kişisel veri yok, hazırlayan adı anonimleştirildi.
+- **Koşucu:** `python evals/run_evals.py` → sonuç `evals/sonuclar/<tarih>.json`; token ve süre de kaydedilir.
+- **Hakem:** kural tabanlı kontroller ([`evals/checks.py`](evals/checks.py)): anahtar kelime, yasak ifade, atıf yapılan dosya, soru/madde/kart sayısı, genel bilgi etiketi. Hakemin kendisi birim testlerle sınanır.
+- **Ölçülmeyenler:** cevapların anlamsal doğruluğu insan etiketiyle kalibre edilmedi; LLM hakem kullanılmadı.
+- **Kırmızı takım:** [`docs/red_team.md`](docs/red_team.md) (10 saldırı planı; sonuçlar denendikçe doldurulur).
+- **Birim testleri:** 80 ağsız test (sahte model ve sahte gömmeyle), GitHub Actions'ta her push'ta; arayüz duman testi bütün sayfaları açar.
 
 ## Maliyet
 
-| Kalem | İstek başına | 1.000 kullanıcı / ay |
-|---|---|---|
-| _(7. aşamada doldurulacak)_ | | |
+`python scripts/maliyet_hesapla.py` (eval sonucu verilirse ölçülen tokenlarla). Fiyat: `gemini-3.1-flash-lite` girdi $0,25 / çıktı $1,50 (1M token başına, ücretli katman). Ücretsiz katmanda gerçek ödeme $0.
+
+| İstek | Girdi token | Çıktı token | İstek başına |
+|---|---|---|---|
+| Asistan | 2.200 | 350 | $0,0011 |
+| Sınav (10 soru) | 3.000 | 2.600 | $0,0047 |
+| Özet | 2.400 | 900 | $0,0020 |
+| Bilgi kartları | 2.600 | 1.200 | $0,0025 |
+| İngilizce (10 soru) | 500 | 2.400 | $0,0037 |
+
+**1.000 aktif kullanıcı / ay:** ≈ **$293** (kullanıcı başına günde 3 asistan sorusu, 0,5 sınav, 0,3 özet, 0,3 kart seti, 0,7 İngilizce testi + ayda ~2 PDF gömme; varsayımlar betikte). Token sayıları ilk eval koşusuyla güncellenecek (şu an gözleme dayalı tahmin).
+
+**Kaldıraçlar:** kaydedilen çıktıların tekrar açılması bedava; belgede ilgili bölüm yoksa kaynaklı çağrı yapılmaz; en ucuz model birincil, pahalı model yalnızca yedek; `max_tokens` ve bağlam sınırı. Değerlendirilip henüz uygulanmayan: aynı belge + konu için özet önbelleği, Gemini bağlam önbelleği.
 
 ## Güvenlik ve yönetişim
 
-Şu ana kadar uygulananlar (tam bölüm 7. aşamada):
-
-| Risk | Savunma | Kod |
-|---|---|---|
-| Notların içine gizlenmiş talimat (prompt injection) | Notlar `<notlar>` etiketiyle veri olarak işaretlenir; sistem mesajı içindeki talimatlara uyulmamasını söyler | `features/summary.py` |
-| Uydurma kaynak | Atıf yapılan her dosya/sayfa, modele verilen parçalarla karşılaştırılır; uymazsa çıktı reddedilir | `check_citations` |
-| Model çıktısıyla HTML/script enjeksiyonu (XSS) | Model metni ekrana basılmadan önce `html.escape` ile kaçışlanır | `app.py` |
-| Aşırı büyük dosya / maliyet | 10 MB, 120 sayfa, 600 parça sınırı; modele en fazla 6 parça; en fazla 3 deneme | `rag/documents.py`, `llm/structured.py` |
-| Kişisel veri (KVKK) | Notlar yalnızca oturum belleğinde tutulur, diske/veritabanına yazılmaz; arayüzde kişisel veri yüklememe uyarısı | `rag/store.py`, `app.py` |
-
-_(EU AI Act risk sınıfı, insan onayı noktası ve model kartı 7. aşamada eklenecek.)_
+| Konu | Durum |
+|---|---|
+| **EU AI Act risk sınıfı** | **Sınırlı risk (şeffaflık yükümlülüğü).** Uygulama öğrencinin kendi kullandığı bir öğrenme yardımcısıdır; bir eğitim kurumunun öğrenciyi kabul etmek, değerlendirmek veya yönlendirmek için kullandığı bir sistem değildir; bu yüzden Ek III "eğitim" yüksek risk kapsamına girmez. Omnibus sonrası tarihler: Ek III yüksek risk yükümlülükleri **2 Aralık 2027**'den itibaren; kullanıcıya yapay zekâ ile etkileşimde olduğunu bildirme yükümlülüğü (Madde 50) **2 Ağustos 2026**'dan beri; yapay üretilmiş içeriğin makine okunur işaretlenmesi (50(2)) **2 Aralık 2026**'dan itibaren. |
+| **Şeffaflık** | Arayüzde içeriğin yapay zekâ ile üretildiği belirtilir; belgesiz çıktılar "Genel bilgi · kontrol et" etiketlidir; indirilen özet PDF'inde "Yapay zekâ ile üretilmiştir" notu vardır. |
+| **İnsan onayı noktası** | Çıktılar öneridir: öğrenci her özet maddesinin ve sorunun kaynak sayfasını görüp doğrular; kalıcı silme (belge, sınav) onay ister. Notlandırma yapılmaz. |
+| **KVKK** | Saklanan kişisel veri yalnızca e-posta (Supabase Auth). PDF dosyası saklanmaz; metin parçaları ve vektörler saklanır, kullanıcı silebilir. Veriler AB bölgesinde (Supabase, İrlanda). Arayüzde "kişisel veri içeren dosya yükleme" uyarısı vardır. Gemini ücretsiz katmanında gönderilen içerik sağlayıcı tarafından ürün geliştirmede kullanılabilir; bu kullanıcıya bildirilmelidir. 18 yaş altı kapsam dışıdır. |
+| **Yetki kısıtı** | Supabase'de 9 tablonun hepsinde RLS: kullanıcı yalnızca kendi satırlarını görür; arama fonksiyonu `security invoker`. Uygulama yalnızca **publishable** anahtar kullanır. Gizli bilgiler `.env`'de, repoda yok. |
+| **Injection savunmaları** | Belge `<notlar>` içinde veri olarak işaretlenir; komutlar içerideki talimatlara uyulmamasını söyler; atıflar kodla doğrulanır; çıktı `html.escape` ile basılır; girdi uzunluk sınırları. |
 
 ## AI kullanımı
 
-| Araç | Ne için kullanıldı |
+| Araç | Ne için |
 |---|---|
-| Claude | Proje planı, iskelet kod, testler ve dokümantasyon taslakları |
+| Claude (Anthropic) | Proje planı, mimari öneriler, kodun büyük kısmı, testler, SQL şeması, dokümantasyon taslakları; commit'lerde ortak yazar olarak görünür |
+| Gemini (uygulamanın içinde) | Özet, soru, kart, asistan cevapları, gömme |
+
+Ekip; ürün kararlarını (hedef kullanıcı, akış, tasarım yönü, özellik seçimi), Supabase kurulumunu, bütün elle denemeleri ve hata bildirimlerini yaptı. Ajanın hataları ve düzeltmeleri:
 
 ### Ne bozuldu, nasıl düzelttik
 
@@ -114,23 +138,26 @@ _(EU AI Act risk sınıfı, insan onayı noktası ve model kartı 7. aşamada ek
 | 3 Ara 2026 | Model listesinde görünen `gemini-2.5-flash` 404 (bulunamadı) verdi | Emekliye ayrılan modeller bir süre listede kalabiliyor; asistanın önerdiği varsayılan model güncel değildi | Model seçimi `scripts/baglanti_testi.py` ile gerçek çağrıyla doğrulanıyor; varsayılan `gemini-3.1-flash-lite` yapıldı |
 | 3 Ara 2026 | Giriş ekranı açılırken `StreamlitValueAssignmentNotAllowedError` | Asistanın yazdığı kodda formun anahtarı (`"auth"`) ile oturum değişkeninin adı aynıydı; Streamlit form anahtarlarını salt okunur tutar. Günlük test formunda da aynı çakışma vardı | Oturum değişkenleri ve form anahtarları ayrı adlandırıldı (`auth_service`, `login_form`, `...-form`) |
 | 3 Ara 2026 | İngilizce soruları hazırlanırken Gemini 503 verdi ve site kod yığını gösterip çöktü | Sağlayıcı hataları yakalanmıyordu; ücretsiz katman yoğun saatlerde yanıt vermiyor | Hatalar Türkçe mesaja çevrildi (`ProviderError`); geçici hatada otomatik **yedek modele** geçiliyor (`LLM_FALLBACK_MODEL`, `FallbackClient`); sayfa düzeyinde son güvenlik ağı eklendi |
+| 3 Ara 2026 | Sınav, "Bu ders notlarını hazırlayan öğretim üyesi kimdir?" gibi kapak bilgisini soran sorular üretti | Komut yalnızca "notlardan sor" diyordu; kapak sayfası da notun parçasıydı | Komutlara üstveri yasağı eklendi ve kodla denetleniyor (`check_no_metadata`); eval vakası Q01 |
 
 ## Sınırlar
 
 | Sınır | Etkisi |
 |---|---|
-| Supabase ücretsiz projesi 1 hafta kullanılmazsa uykuya geçer | Panelden "Restore" ile yeniden açılır |
-| PDF dosyasının kendisi saklanmaz; metin parçaları ve vektörleri saklanır | "Kaynaklarım"dan bir kaynak silinince bütün parçaları da silinir |
-| Genel bilgi modu ve İngilizce soruları modelin kendi bilgisinden gelir | Hata olabilir; arayüzde "kontrol et" etiketiyle gösterilir |
-| Girişsiz modda veriler yalnızca o sekmede tutulur | Sayfa yenilenince silinir |
-| Taranmış (resim) PDF'lerde metin yoktur | Kullanıcıya "seçilebilir metin yok" uyarısı gösterilir |
+| Supabase ücretsiz projesi 1 hafta kullanılmazsa uykuya geçer | Panelden "Restore" ile açılır |
+| Gemini ücretsiz katmanında yoğun saatlerde 503 | Yedek modele geçilir; ikisi de meşgulse anlaşılır mesaj |
+| Sınav ve özet üretimi 10-30 sn sürebilir | Düşünme tokenları ve JSON doğrulaması nedeniyle; hızlandırma yol haritasında |
+| Taranmış (görüntü) PDF'ler | "Seçilebilir metin yok" uyarısı |
+| Genel bilgi modu ve İngilizce | Kaynak gösterilemez; "kontrol et" etiketi |
+| Girişsiz mod | Veriler yalnızca o sekmede, yenilenince silinir |
+| E-posta onayı kapalı | Prototip kolaylığı; yayında açılmalı |
 
 ## Yol haritası ve bilinen eksikler
 
-1. Eval seti ve CI'da otomatik değerlendirme
-2. Canlı demo (Streamlit Community Cloud)
-3. YKS/LGS öğrencileri: veli onayı (KVKK) ve doğrulanmış soru bankası olmadan kapsam dışı
+1. Canlı demo (Streamlit Community Cloud) ve ilk eval koşusu; CI'da eval (anahtar GitHub Secrets'a eklenince)
+2. Hız: üretim sırasında akış (streaming) ve daha kısa çıktılar; kaydedilen materyallerin sağ panelde gösterilmesi
+3. YKS/LGS: veli onayı (KVKK) ve doğrulanmış soru bankasıyla
 
 ## Lisans
 
-MIT — bkz. [LICENSE](LICENSE).
+MIT — bkz. [LICENSE](LICENSE). Yazı tipi DejaVu: [`assets/fonts/LICENSE-DejaVu.txt`](assets/fonts/LICENSE-DejaVu.txt).
