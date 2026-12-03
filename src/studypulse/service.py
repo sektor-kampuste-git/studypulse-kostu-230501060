@@ -8,7 +8,10 @@ iş mantığını değiştirmeden kullanabilir.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from datetime import date
 
+from studypulse.features.daily import FlameStatus, flame_status, pick_daily_questions
+from studypulse.features.question_bank import generate_question_bank, generate_topic_quiz
 from studypulse.features.summary import summarize
 from studypulse.llm import LLMClient, StructuredResult
 from studypulse.rag import (
@@ -20,7 +23,19 @@ from studypulse.rag import (
     chunk_pages,
     load_document,
 )
-from studypulse.schemas import Summary
+from studypulse.schemas import Quiz, Summary
+from studypulse.storage import Answer, Course, Repository, StoredQuestion
+
+
+@dataclass
+class CourseReport:
+    """Ders oluşturma sonucu."""
+
+    course: Course
+    index: "IndexReport"
+    questions: int
+    tokens: int
+    errors: list[str] = field(default_factory=list)
 
 
 @dataclass
@@ -45,12 +60,7 @@ class StudyService:
         """En az bir not parçası dizinlenmiş mi?"""
         return len(self._retriever.store) > 0
 
-    def add_files(self, files: list[tuple[str, bytes]]) -> IndexReport:
-        """Dosyaları okuyup dizinler. Hatalı dosya diğerlerini engellemez.
-
-        Args:
-            files: ``(dosya_adı, içerik)`` çiftleri.
-        """
+    def _read(self, files: list[tuple[str, bytes]]) -> tuple[IndexReport, list[Chunk]]:
         report = IndexReport()
         all_chunks: list[Chunk] = []
         for name, data in files:
@@ -63,7 +73,63 @@ class StudyService:
             all_chunks.extend(chunk_pages(pages))
         self._retriever.index(all_chunks)
         report.chunks = len(all_chunks)
-        return report
+        return report, all_chunks
+
+    def add_files(self, files: list[tuple[str, bytes]]) -> IndexReport:
+        """Dosyaları okuyup dizinler. Hatalı dosya diğerlerini engellemez.
+
+        Args:
+            files: ``(dosya_adı, içerik)`` çiftleri.
+        """
+        return self._read(files)[0]
+
+    def create_course(
+        self,
+        repo: Repository,
+        name: str,
+        exam_date: date,
+        files: list[tuple[str, bytes]],
+        today: date,
+        *,
+        bank_size: int = 30,
+    ) -> CourseReport:
+        """Ders oluşturur, notları okur ve soru bankasını bir kez üretip kaydeder.
+
+        Raises:
+            ValueError: Ad boşsa, sınav tarihi geçmişteyse veya hiç okunabilir dosya yoksa.
+        """
+        if not name.strip():
+            raise ValueError("Ders adı boş olamaz.")
+        if exam_date <= today:
+            raise ValueError("Sınav tarihi bugünden sonra olmalı.")
+        report, chunks = self._read(files)
+        if not chunks:
+            raise ValueError("Okunabilir not bulunamadı. " + " ".join(report.errors))
+        questions, calls, errors = generate_question_bank(self._client, chunks, target=bank_size)
+        if not questions:
+            raise ValueError("Soru bankası üretilemedi; biraz sonra tekrar deneyin.")
+        course = repo.create_course(name.strip(), exam_date, today)
+        saved = repo.add_questions(course.id, questions)
+        tokens = sum(c.input_tokens + c.output_tokens for c in calls)
+        return CourseReport(course, report, saved, tokens, errors)
+
+    def daily_questions(self, repo: Repository, course: Course) -> list[StoredQuestion]:
+        """Günün 10 sorusu (model çağrısı yok)."""
+        return pick_daily_questions(repo.list_questions(course.id), repo.list_attempts(course.id))
+
+    def submit_daily(
+        self, repo: Repository, course: Course, answers: list[Answer], today: date
+    ) -> None:
+        """Günlük test cevaplarını kaydeder; alev bu kayda göre yanar."""
+        repo.record_test(course.id, today, answers)
+
+    def flame(self, repo: Repository, course: Course, today: date) -> FlameStatus:
+        """Dersin alev durumu."""
+        return flame_status(course, repo.list_daily_results(course.id), today)
+
+    def topic_quiz(self, topic: str, count: int = 10) -> StructuredResult[Quiz]:
+        """Yüklenen notlardan konuya göre kısa sınav üretir."""
+        return generate_topic_quiz(self._client, self._retriever, topic, count=count)
 
     def summarize(self, topic: str = "") -> tuple[StructuredResult[Summary], list[SearchHit]]:
         """Yüklenen notlardan kaynak gösteren özet üretir."""
