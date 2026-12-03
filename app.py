@@ -14,6 +14,7 @@ from dotenv import load_dotenv
 sys.path.insert(0, str(Path(__file__).parent / "src"))
 
 from studypulse.config import ConfigError, Settings  # noqa: E402
+from studypulse.features.export import summary_to_pdf  # noqa: E402
 from studypulse.features.summary import NotEnoughContextError  # noqa: E402
 from studypulse.llm import StructuredOutputError  # noqa: E402
 from studypulse.llm.openai_compat import OpenAICompatibleClient  # noqa: E402
@@ -103,7 +104,14 @@ with right:
             except StructuredOutputError:
                 st.error("Model geçerli bir özet üretemedi. Biraz sonra tekrar dene.")
             else:
-                summary = result.value
+                # Sonuç oturumda saklanır: sayfa yenilendiğinde (ör. indirme tıklandığında)
+                # model tekrar çağrılmaz, token harcanmaz.
+                st.session_state.last_summary = (result, len(hits))
+
+        if "last_summary" in st.session_state:
+            result, hit_count = st.session_state.last_summary
+            summary = result.value
+            with st.container(border=True):
                 st.markdown(f"#### {html.escape(summary.title)}")
                 # Model çıktısı HTML olarak basılmadan önce kaçışlanır (XSS savunması).
                 for point in summary.points:
@@ -116,7 +124,13 @@ with right:
                         unsafe_allow_html=True,
                     )
                 st.markdown(
-                    f'<p class="sp-muted">{len(hits)} not bölümü kullanıldı · '
+                    f'<p class="sp-muted">{hit_count} not bölümü kullanıldı · '
                     f"{result.total_tokens} token · {len(result.calls)} model çağrısı</p>",
                     unsafe_allow_html=True,
                 )
+            st.download_button(
+                "PDF olarak indir",
+                data=summary_to_pdf(summary),
+                file_name="studypulse-ozet.pdf",
+                mime="application/pdf",
+            )
