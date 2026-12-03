@@ -83,11 +83,6 @@ class StudyService:
         self.mode = "general"
 
     # Kaynak modu ------------------------------------------------------------------------
-    @property
-    def has_notes(self) -> bool:
-        """Kaynaklı modda aranacak en az bir parça var mı?"""
-        return self.mode != "general" and len(self._retriever.store) > 0
-
     def use_notes(self, repo: Repository, course: Course, files: list[str] | None = None) -> None:
         """Bir dersin kalıcı kaynaklarını kullan (``files`` = yalnızca bu dosyalar)."""
         self._retriever = Retriever(self._embedder, CourseVectorStore(repo, course.id, files))
