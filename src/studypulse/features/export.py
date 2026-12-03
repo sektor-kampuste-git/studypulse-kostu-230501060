@@ -7,12 +7,18 @@ işleminin token maliyeti sıfırdır. Türkçe karakterler için DejaVu yazı t
 from __future__ import annotations
 
 import io
+import re
 from datetime import date
 from pathlib import Path
 
 from studypulse.schemas import Summary
 
 FONT_DIR = Path(__file__).resolve().parents[3] / "assets" / "fonts"
+
+
+def _inline(text: str) -> str:
+    """Markdown **kalın** işaretini reportlab etiketine çevirir (metin önceden kaçışlanmıştır)."""
+    return re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", text)
 
 
 def _register_fonts() -> None:
@@ -25,7 +31,7 @@ def _register_fonts() -> None:
 
 
 def summary_to_pdf(summary: Summary, *, generated_on: date | None = None) -> bytes:
-    """Özeti A4 PDF olarak döndürür; her maddenin altında kaynağı yazılır."""
+    """Özeti A4 PDF olarak döndürür; başlıklar, maddeler ve **kalın** korunur, sonda kaynak sayfalar."""
     from reportlab.lib.colors import HexColor
     from reportlab.lib.pagesizes import A4
     from reportlab.lib.styles import ParagraphStyle
@@ -37,29 +43,28 @@ def summary_to_pdf(summary: Summary, *, generated_on: date | None = None) -> byt
     title_style = ParagraphStyle("t", fontName="SP-Bold", fontSize=16, leading=20, spaceAfter=4)
     meta_style = ParagraphStyle("m", fontName="SP", fontSize=8.5, textColor=HexColor("#7A7068"))
     body_style = ParagraphStyle("b", fontName="SP", fontSize=11, leading=15, spaceBefore=8)
-    src_style = ParagraphStyle(
-        "s", fontName="SP", fontSize=8.5, textColor=HexColor("#6B5E4F"), leftIndent=14
-    )
-
-    extra_style = ParagraphStyle(
-        "e", fontName="SP", fontSize=9.5, leading=13, leftIndent=14, spaceBefore=3,
-        textColor=HexColor("#3F3A35"), backColor=HexColor("#F0EBE3"), borderPadding=4,
-    )
-
+    src_style = ParagraphStyle("s", fontName="SP", fontSize=8.5, textColor=HexColor("#6B5E4F"))
     stamp = (generated_on or date.today()).strftime("%d.%m.%Y")
+    h2_style = ParagraphStyle("h", fontName="SP-Bold", fontSize=12.5, leading=16, spaceBefore=10)
+    bullet_style = ParagraphStyle("li", parent=body_style, leftIndent=14, bulletIndent=4, spaceBefore=3)
     story = [
         Paragraph(escape(summary.title), title_style),
         Paragraph(f"StudyPulse · {stamp} · Yapay zekâ ile üretilmiştir; notlarınızla karşılaştırın.", meta_style),
-        Spacer(1, 0.4 * cm),
+        Spacer(1, 0.3 * cm),
     ]
-    for i, point in enumerate(summary.points, start=1):
-        story.append(Paragraph(f"{i}. {escape(point.text)}", body_style))
-        sources = ", ".join(f"{escape(s.file)} s. {s.page}" for s in point.sources)
-        story.append(Paragraph(f"Kaynak: {sources}", src_style))
-        if point.explanation:
-            story.append(
-                Paragraph(f"Ek açıklama (notlarda yok): {escape(point.explanation)}", extra_style)
-            )
+    for line in summary.body.splitlines():
+        line = line.strip()
+        if not line:
+            continue
+        text = _inline(escape(re.sub(r"^(#+\s*|[-*]\s+)", "", line)))
+        if line.startswith("#"):
+            story.append(Paragraph(text, h2_style))
+        elif line[:2] in ("- ", "* "):
+            story.append(Paragraph(text, bullet_style, bulletText="•"))
+        else:
+            story.append(Paragraph(text, body_style))
+    pages = ", ".join(f"{escape(s.file)} s. {s.page}" for s in summary.sources)
+    story += [Spacer(1, 0.3 * cm), Paragraph(f"Kaynak sayfalar: {pages}", src_style)]
 
     buffer = io.BytesIO()
     SimpleDocTemplate(

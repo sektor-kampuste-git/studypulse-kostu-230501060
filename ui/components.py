@@ -225,20 +225,30 @@ def render_results(questions: list[QuizQuestion], choices: list[int | None]) -> 
 
 
 def render_summary(summary) -> None:
-    """Kaynak etiketli özet maddeleri ve isteğe bağlı 'daha anlaşılır anlatım' kutuları."""
-    st.markdown(f"#### {html.escape(summary.title)}")
-    for point in summary.points:
-        sources = "".join(src_tag(s) for s in point.sources)
-        extra = (
-            '<div class="sp-extra"><b>Daha anlaşılır anlatım · notlarda yok</b>'
-            f"{html.escape(point.explanation)}</div>"
-            if point.explanation
-            else ""
-        )
-        st.markdown(
-            f'<div class="sp-point">{html.escape(point.text)}<br>{sources}{extra}</div>',
-            unsafe_allow_html=True,
-        )
+    """Tek, akıcı özet: başlık, Markdown metin, en altta kaynak sayfalar.
+
+    Metin ``st.markdown`` ile HTML'e izin verilmeden basılır (model HTML yazsa da çalışmaz).
+    """
+    st.markdown(f"### {summary.title}")
+    st.markdown(summary.body)
+    by_file: dict[str, list[int]] = {}
+    for s in summary.sources:
+        by_file.setdefault(s.file, []).append(s.page)
+    pages = " · ".join(
+        f"{html.escape(f)}: s. {', '.join(str(p) for p in sorted(set(ps)))}" for f, ps in by_file.items()
+    )
+    st.markdown(
+        f'<p class="sp-muted" style="margin-top:14px">Kaynak sayfalar: {pages} · '
+        "Yapay zekâ belgeyi kendi bilgisiyle harmanlayarak yazdı; önemli bilgileri notunla karşılaştır.</p>",
+        unsafe_allow_html=True,
+    )
+
+
+def legacy_summary_markdown(payload: dict) -> str:
+    """Eski (madde + etiket) biçimde kaydedilmiş özetleri düz Markdown'a çevirir."""
+    lines = [f"### {payload.get('title', 'Özet')}"]
+    lines += [f"- {p['text']}" for p in payload.get("points", [])]
+    return "\n".join(lines)
 
 
 def render_chat(history: list[dict]) -> None:

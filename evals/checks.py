@@ -65,8 +65,8 @@ def check(case: dict, output: dict | None, error: str | None) -> list[str]:
         reasons.append("genel bilgi modunda kaynak olmamalı")
     if "soru_sayisi" in exp and len(output.get("questions", [])) != exp["soru_sayisi"]:
         reasons.append(f"soru sayısı {len(output.get('questions', []))}")
-    if "min_madde" in exp and len(output.get("points", [])) < exp["min_madde"]:
-        reasons.append("madde sayısı az")
+    if "min_karakter" in exp and len(output.get("body", "")) < exp["min_karakter"]:
+        reasons.append("özet çok kısa")
     if "min_kart" in exp and len(output.get("cards", [])) < exp["min_kart"]:
         reasons.append("kart sayısı az")
     return reasons

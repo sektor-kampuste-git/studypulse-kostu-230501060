@@ -7,7 +7,7 @@ Kendi ders notlarından çalışan üniversite öğrencileri için, PDF'ten **sa
 | Özellik | Ne yapar | Belge seçiliyken | Belgesiz |
 |---|---|---|---|
 | Kitaplığım | PDF/TXT yükle ya da metin yapıştır; ders adı gerekmez, kalıcı saklanır | – | – |
-| Özet hazırla | Madde madde; çoğu sayfa kaynaklı, model konuyu açmak için kendi bilgisinden de ekler (etiketli); PDF indir | ✅ | – |
+| Özet hazırla | Gemini belgeyi okuyup kendi bilgisiyle harmanlar; tek, akıcı metin (alt başlıklar, maddeler, "Sınavda dikkat"); en altta kaynak sayfalar; PDF indir | ✅ | – |
 | Sınav hazırla | 10 soru, soru soru ilerler, açıklamalı sonuç | ✅ kaynaklı | ✅ genel bilgi |
 | Kart hazırla | Kavram ↔ tanım kartları | ✅ kaynaklı | ✅ genel bilgi |
 | Çalışma planı | Seçilen sınava kadar konuları günlere dağıtır (konular modelden, günler koddan) | ✅ | – |
@@ -16,7 +16,7 @@ Kendi ders notlarından çalışan üniversite öğrencileri için, PDF'ten **sa
 | Sınav takvimi | Vize/final/quiz/sunum ve kalan gün | – | – |
 | İngilizce alevi | A2–C1, günde 10 soru; bitirince alev yanar, gün kaçarsa söner | – | genel bilgi |
 
-Belge seçiliyken çıktıların **en az %60'ı belgeye dayanır** ve sayfa kaynağı gösterir (kodla denetlenir: `features/grounding.py`); model konuyu daha iyi öğretmek için örnek, uygulama ve bağlam da ekler. Belgeye dayanmayan her öğe **"Model bilgisi · kontrol et"** etiketiyle gösterilir. Hazırlanan materyaller sağdaki **Materyallerim**'de durur, tıklayınca pencerede açılır.
+Belge seçiliyken sınav ve kartların **en az %60'ı belgeye dayanır** ve sayfa kaynağı gösterir (kodla denetlenir: `features/grounding.py`); model konuyu daha iyi öğretmek için örnek, uygulama ve bağlam da ekler. Belgeye dayanmayan her öğe **"Model bilgisi · kontrol et"** etiketiyle gösterilir. Hazırlanan materyaller sağdaki **Materyallerim**'de durur, tıklayınca pencerede açılır.
 
 ## Bağlantılar ve durum
 

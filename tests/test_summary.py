@@ -9,10 +9,13 @@ from studypulse.features.summary import NotEnoughContextError
 from studypulse.service import StudyService
 
 
+BODY = ("IaaS, sanal sunucu ve depolamayı hizmet olarak sunar. " * 4
+        + "\n\n## Sanallaştırma\n\n- **Hipervizör** sanal makineleri yönetir.\n" * 2)
+
+
 def summary_json(page):
-    point = {"text": "IaaS altyapıyı hizmet olarak sunar.",
-             "sources": [{"file": "ornek_ders.pdf", "page": page}]}
-    return json.dumps({"title": "Bulut hizmet modelleri", "points": [point] * 3})
+    return json.dumps({"title": "Bulut hizmet modelleri", "body": BODY,
+                       "sources": [{"file": "ornek_ders.pdf", "page": page}]})
 
 
 def make_service(replies, sample_pdf_bytes):
@@ -23,7 +26,7 @@ def make_service(replies, sample_pdf_bytes):
 def test_summary_with_valid_citations(sample_pdf_bytes):
     service, _ = make_service([summary_json(1)], sample_pdf_bytes)
     result, hits = service.summarize("IaaS hizmet")
-    assert result.value.points[0].sources[0].page == 1
+    assert result.value.sources[0].page == 1
     assert hits
 
 
@@ -61,9 +64,8 @@ def test_bad_file_does_not_block_good_file(sample_pdf_bytes):
     assert len(report.errors) == 1
 
 
-def test_prompt_separates_note_facts_from_extra_explanation(sample_pdf_bytes):
+def test_prompt_asks_for_one_flowing_summary_blending_document_and_knowledge(sample_pdf_bytes):
     service, llm = make_service([summary_json(1)], sample_pdf_bytes)
     service.summarize()
     system = llm.received[0][0]["content"]
-    assert "notu kopyalama" in system
-    assert "yeni bilgi" in system
+    assert "TEK, AKICI" in system and "kendi bilginle" in system and "HTML kullanma" in system

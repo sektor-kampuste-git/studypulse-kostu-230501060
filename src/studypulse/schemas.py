@@ -7,6 +7,8 @@ yeniden dener.
 
 from __future__ import annotations
 
+import re
+
 from pydantic import BaseModel, Field, field_validator, model_validator
 
 
@@ -17,26 +19,24 @@ class SourceRef(BaseModel):
     page: int = Field(ge=1, description="1'den başlayan sayfa numarası")
 
 
-class SummaryPoint(BaseModel):
-    """Özetin tek bir maddesi.
+class Summary(BaseModel):
+    """Belge ve modelin bilgisi harmanlanarak yazılmış tek, akıcı özet.
 
-    ``sources`` boşsa madde modelin kendi bilgisinden gelir (arayüzde "kontrol et" etiketi);
-    belgeye dayanma oranı ``features.grounding.check_grounding`` ile denetlenir.
-    ``explanation`` isteğe bağlıdır: modelin genel bilgisiyle yazdığı, anlamayı
-    kolaylaştıran açıklama veya benzetmedir; arayüzde "notlarda yok" etiketiyle
-    ayrı gösterilir ki öğrenci sınav bilgisini ek açıklamadan ayırt edebilsin.
+    ``body`` Markdown'dır (paragraf, ``##`` alt başlık, madde işareti); HTML içeremez.
+    ``sources`` özetin dayandığı belge sayfalarıdır ve arayüzde en altta tek satır gösterilir.
     """
 
-    text: str = Field(min_length=10, max_length=400)
-    sources: list[SourceRef] = Field(default_factory=list, max_length=4)
-    explanation: str | None = Field(default=None, max_length=350)
-
-
-class Summary(BaseModel):
-    """Bir konu veya dosya için kaynak gösteren özet."""
-
     title: str = Field(min_length=1, max_length=120)
-    points: list[SummaryPoint] = Field(min_length=3, max_length=10)
+    body: str = Field(min_length=200, max_length=6000)
+    sources: list[SourceRef] = Field(min_length=1, max_length=20)
+
+    @field_validator("body")
+    @classmethod
+    def _no_html(cls, body: str) -> str:
+        """Model çıktısında HTML etiketi olmamalı (arayüzde düz Markdown olarak gösterilir)."""
+        if re.search(r"<\s*/?\s*[a-zA-Z][^>]*>", body):
+            raise ValueError("özet HTML etiketi içermemeli; yalnızca Markdown kullan")
+        return body.strip()
 
 
 class QuizQuestion(BaseModel):

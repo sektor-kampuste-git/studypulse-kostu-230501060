@@ -39,6 +39,7 @@ from studypulse.storage.supabase_repo import SupabaseRepository  # noqa: E402
 from ui.components import (  # noqa: E402
     CSS,
     course_color,
+    legacy_summary_markdown,
     quiz_stepper,
     render_brand,
     render_chat,
@@ -455,7 +456,9 @@ def material_dialog(item_id: str) -> None:
         st.info("Kayıt bulunamadı.")
         return
     st.markdown(f'<div class="sp-panel">{html.escape(item.title)}</div>', unsafe_allow_html=True)
-    if item.kind == "summary":
+    if item.kind == "summary" and "points" in item.payload:  # eski biçim
+        st.markdown(legacy_summary_markdown(item.payload))
+    elif item.kind == "summary":
         summary = Summary.model_validate(item.payload)
         render_summary(summary)
         st.download_button("PDF olarak indir", data=summary_to_pdf(summary),

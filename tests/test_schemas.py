@@ -60,9 +60,10 @@ def test_mostly_uncited_summary_is_rejected_but_some_enrichment_is_allowed():
 
 
 
-def test_summary_explanation_is_optional_and_length_limited():
-    point = {"text": "IaaS altyapıyı hizmet olarak sunar.", "sources": [SRC]}
-    Summary.model_validate({"title": "T", "points": [point] * 3})
-    too_long = {**point, "explanation": "x" * 400}
+def test_summary_is_markdown_without_html_and_needs_a_source():
+    body = "Özet metni. " * 30
+    Summary.model_validate({"title": "T", "body": body, "sources": [SRC]})
+    with pytest.raises(ValidationError, match="HTML"):
+        Summary.model_validate({"title": "T", "body": body + "<script>x</script>", "sources": [SRC]})
     with pytest.raises(ValidationError):
-        Summary.model_validate({"title": "T", "points": [too_long] * 3})
+        Summary.model_validate({"title": "T", "body": body, "sources": []})
