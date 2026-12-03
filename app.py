@@ -670,7 +670,7 @@ MATERIAL_GROUPS = [  # (tür, grup başlığı) — Materyallerim'de bu sırayla
 TITLE_PREFIX = ("Özet: ", "Sınav: ", "Kartlar: ", "Cornell: ", "Harita: ", "Plan: ")
 
 
-PANEL_LIMIT = 5  # panelde grup başına gösterilen en yeni materyal sayısı
+PANEL_LIMIT = 3  # bundan fazla materyali olan grup kendi içinde kaydırılır
 
 
 def short_title(item) -> str:
@@ -754,8 +754,8 @@ def materials_panel() -> None:
             return
         for kind, label, group in groups:
             with st.expander(f"{label} · {len(group)}"):
-                # 5'ten fazlaysa grup kendi içinde kaydırılır (sağda kaydırma çubuğu)
-                height = 210 if len(group) > PANEL_LIMIT else "content"
+                # 3'ten fazla materyal varsa her grup kendi içinde kaydırılır (sağda kaydırma çubuğu)
+                height = 160 if len(group) > PANEL_LIMIT else "content"
                 with st.container(height=height, border=False, key=f"matlist_{kind}"):
                     for item in group:
                         with st.container(key=f"nav_mat{item.id.replace('-', '')[:16]}"):
