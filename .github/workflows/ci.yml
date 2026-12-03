@@ -18,3 +18,5 @@ jobs:
         run: pytest -q
       - name: Ağsız eval (getirme isabeti, BM25)
         run: python evals/getirme_isabeti.py --anahtar
+      - name: Statik kontrol (kullanılmayan içe aktarma / tanımsız ad)
+        run: pip install ruff && ruff check --select F,E9 .
