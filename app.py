@@ -53,6 +53,8 @@ from ui.components import (  # noqa: E402
     render_pomodoro,
     render_results,
     render_summary,
+    render_weak_topics,
+    verification_note,
 )
 
 load_dotenv()
@@ -217,7 +219,8 @@ with st.sidebar:
                     go("work", doc_key=key)
 
     st.markdown('<div class="sp-label">ÇALIŞ</div>', unsafe_allow_html=True)
-    for page_key, label in [("work", "Belgesiz çalış (genel bilgi)"), ("assistant", "Asistan")]:
+    for page_key, label in [("work", "Belgesiz çalış (genel bilgi)"), ("assistant", "Asistan"),
+                            ("report", "Zayıf konularım")]:
         active = current_page == page_key and (page_key != "work" or doc is None)
         with st.container(key=f"{'navon' if active else 'nav'}_{page_key}"):
             if st.button(label, key=f"navbtn-{page_key}", width="stretch"):
@@ -265,10 +268,13 @@ def show_output() -> None:
     elif kind == "quiz":
         quiz = Quiz.model_validate(data["quiz"])
         name = f"quiz_{n}"
+        st.markdown(verification_note(quiz), unsafe_allow_html=True)
         choices = quiz_stepper(name, "Sınav", quiz.questions)
         if choices is not None:
+            record_once(name, quiz, choices, data.get("doc_key"))
             correct = render_results(quiz.questions, choices)
-            st.markdown(f"**{correct}/{len(quiz.questions)} doğru.** Bu sınav sağdaki **Materyallerim**'de duruyor.")
+            st.markdown(f"**{correct}/{len(quiz.questions)} doğru.** Sonucun **Zayıf konularım** raporuna "
+                        "eklendi; sınav sağdaki **Materyallerim**'de duruyor.")
     elif kind == "flashcards":
         render_flashcards(data["cards"])
     elif kind == "plan":
@@ -282,6 +288,14 @@ def show_output() -> None:
         render_mind_map(data)
 
 
+def record_once(run_key: str, quiz: Quiz, choices: list, doc_key: str | None) -> None:
+    """Bir çözümü yalnızca bir kez kaydeder (sayfa yeniden çizilince tekrar yazılmaz)."""
+    if not ss.get(f"recorded_{run_key}"):
+        course_id = doc.course_id if doc else service.library(repo).id
+        service.record_attempt(repo, course_id, quiz, choices, doc_key)
+        ss[f"recorded_{run_key}"] = True
+
+
 def run_action(action: str, topic: str, exam=None) -> None:
     """Seçilen eylemi çalıştırır ve çıktıyı oturuma koyar."""
     n = ss.get("output_n", 0) + 1
@@ -293,7 +307,8 @@ def run_action(action: str, topic: str, exam=None) -> None:
             save("summary", f"Özet: {result.value.title}", data)
         elif action == "quiz":
             quiz = service.quiz(topic).value
-            data = {"quiz": quiz.model_dump(mode="json"), "topic": topic.strip() or label}
+            data = {"quiz": quiz.model_dump(mode="json"), "topic": topic.strip() or label,
+                    "doc_key": ss.get("doc_key") if doc else None}
             save("quiz", f"Sınav: {data['topic']} · {len(quiz.questions)} soru", data)
         elif action == "flashcards":
             deck = service.flashcards(topic).value
@@ -350,6 +365,7 @@ def page_work() -> None:
         st.markdown('<div class="sp-warn">Belge seçili değil: çıktılar "Model bilgisi · kontrol et" '
                     "etiketiyle gelir.</div>", unsafe_allow_html=True)
 
+    pending = ss.pop("pending_action", None)  # "Zayıf konularım"dan gelen "bu konudan sınav"
     with st.container(border=True):
         topic = st.text_input(
             "Konu" + (" (isteğe bağlı)" if doc else ""),
@@ -375,6 +391,7 @@ def page_work() -> None:
                     "Çalışma planı hangi sınav için?", exams,
                     format_func=lambda e: f"{course_names.get(e.course_id, '?')} · {e.kind} · {e.exam_date:%d.%m}",
                 )
+        clicked = clicked or pending
         if clicked == "plan" and exam is None:
             st.info("Plan için sağ paneldeki **Sınav takvimi**'ne bir sınav ekle.")
         elif clicked in ("quiz", "flashcards", "cornell", "mindmap") and doc is None and not topic.strip():
@@ -415,6 +432,33 @@ def page_assistant() -> None:
     if history and st.button("Sohbeti temizle"):
         ss.chat_history = []
         st.rerun()
+
+
+# --- Zayıf konu raporu ------------------------------------------------------------
+def page_report() -> None:
+    st.markdown('<div class="sp-panel">Zayıf konularım</div><div class="sp-small">Çözdüğün bütün sınavlardan '
+                "konu konu başarın. En zayıf konu en üstte. Kontrolde şüpheli bulunan sorular sayılmaz.</div>",
+                unsafe_allow_html=True)
+    stats = service.weak_topics(repo)
+    if not stats:
+        st.info("Henüz çözülmüş sınav yok. Bir belge seç, **Sınav hazırla** ile 10 soru çöz; sonuç burada görünür.")
+        return
+    weak = [s for s in stats if s.weak]
+    attempts = sum(1 for i in repo.list_items() if i.kind == "attempt")
+    total = sum(s.total for s in stats)
+    correct = sum(s.correct for s in stats)
+    c1, c2, c3 = st.columns(3)
+    c1.metric("Çözülen sınav", attempts)
+    c2.metric("Genel başarı", f"%{round(100 * correct / total)}")
+    c3.metric("Zayıf konu", len(weak))
+    with st.container(border=True):
+        render_weak_topics(stats[:15])
+    if weak:
+        st.markdown('<div class="sp-label">TEKRAR ET</div>', unsafe_allow_html=True)
+        for s in weak[:5]:
+            if st.button(f"{s.topic} konusundan yeni sınav", key=f"weak-{s.topic}", width="stretch"):
+                key = s.doc_key if s.doc_key in doc_keys else None
+                go("work", doc_key=key, work_topic=s.topic, pending_action="quiz")
 
 
 # --- İngilizce ---------------------------------------------------------------
@@ -497,8 +541,10 @@ def material_dialog(item_id: str) -> None:
     elif item.kind == "quiz":
         quiz = Quiz.model_validate(item.payload["quiz"])
         name = f"dlg_{item.id}_{ss.get(f'dlg_round_{item.id}', 0)}"
+        st.markdown(verification_note(quiz), unsafe_allow_html=True)
         choices = quiz_stepper(name, "Sınav", quiz.questions, scope="fragment")
         if choices is not None:
+            record_once(name, quiz, choices, item.payload.get("doc_key"))
             correct = render_results(quiz.questions, choices)
             st.markdown(f"**{correct}/{len(quiz.questions)} doğru.**")
             if st.button("Yeniden çöz"):
@@ -589,7 +635,8 @@ with right:
     right_panel()
 with main:
     flash_messages()
-    page = {"work": page_work, "assistant": page_assistant, "english": page_english}.get(
+    page = {"work": page_work, "assistant": page_assistant, "english": page_english,
+            "report": page_report}.get(
         ss.get("page", "work"), page_work
     )
     try:

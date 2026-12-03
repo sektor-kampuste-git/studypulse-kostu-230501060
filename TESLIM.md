@@ -39,7 +39,7 @@
 
 ## Maliyet
 
-- İstek başına: $0,0011 (asistan) – $0,0047 (10 soruluk sınav) · aylık tahmin (1.000 kullanıcı, kullanıcı başına günde ~5 istek): ≈ $293 · kaldıraçlar: kaydedilen çıktıların bedava tekrar açılması, ilgisiz soruda kaynaklı çağrı yapılmaması, en ucuz model birincil, `max_tokens` ve bağlam sınırı
+- İstek başına: $0,0011 (asistan) – $0,0065 (10 soruluk sınav + doğrulama çağrısı) · aylık tahmin (1.000 kullanıcı, kullanıcı başına günde ~5 istek): ≈ $334 · kaldıraçlar: kaydedilen çıktıların bedava tekrar açılması, ilgisiz soruda kaynaklı çağrı yapılmaması, en ucuz model birincil, `max_tokens` ve bağlam sınırı
 
 ## Güvenlik ve yönetişim
 

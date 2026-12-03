@@ -8,8 +8,9 @@ Kendi ders notlarından çalışan üniversite öğrencileri için, PDF'ten **sa
 |---|---|---|---|
 | Kitaplığım | PDF/TXT yükle ya da metin yapıştır; ders adı gerekmez, kalıcı saklanır | – | – |
 | Özet hazırla | Gemini belgeyi okuyup kendi bilgisiyle harmanlar; tek, akıcı metin (alt başlıklar, maddeler, "Sınavda dikkat"); en altta kaynak sayfalar; PDF indir | ✅ | – |
-| Sınav hazırla | 10 soru, soru soru ilerler, açıklamalı sonuç | ✅ kaynaklı | ✅ genel bilgi |
+| Sınav hazırla | 10 soru, soru soru ilerler, açıklamalı sonuç. Hazırlanınca **doğrulama çağrısı** her soruyu yeniden çözer; şüpheli soru gerekçesiyle işaretlenir | ✅ kaynaklı | ✅ genel bilgi |
 | Kart hazırla | Kavram ↔ tanım kartları | ✅ kaynaklı | ✅ genel bilgi |
+| Zayıf konularım | Çözülen bütün sınavlardan konu konu başarı; zayıf konudan tek tıkla yeni sınav (model çağrısı yok, kodla hesaplanır) | ✅ | ✅ |
 | Cornell notu | Üçe bölünmüş sayfa: solda soru/ipucu, sağda not, altta özet. **Notları gizle** ile kendini test et; yazdırılabilir PDF | ✅ kaynaklı | ✅ genel bilgi |
 | Zihin haritası | Merkez konu → 3–7 ana dal → kısa kavramlar; dal başına sayfa kaynağı | ✅ kaynaklı | ✅ genel bilgi |
 | Çalışma planı | Seçilen sınava kadar konuları günlere dağıtır (konular modelden, günler koddan) | ✅ | – |
@@ -18,6 +19,8 @@ Kendi ders notlarından çalışan üniversite öğrencileri için, PDF'ten **sa
 | Ders programı | Haftalık gün × saat tablosu, hücreye ders adı yazılır | – | – |
 | Sınav takvimi | Vize/final/quiz/sunum ve kalan gün | – | – |
 | İngilizce alevi | A2–C1, günde 10 soru; bitirince alev yanar, gün kaçarsa söner | – | genel bilgi |
+
+**Doğrulama çağrısı** (`features/verify.py`): sınav hazırlandıktan sonra 10 soru tek bir ek çağrıyla denetçiye gönderilir; denetçi doğru cevabı kendisi bulur, işaretlenenle karşılaştırır, iki doğru şık ya da belirsiz soru gibi sorunları yakalar. Şüpheli soru silinmez, gerekçesiyle gösterilir ve zayıf konu raporuna katılmaz; doğrulama başarısız olursa sınav "doğrulanamadı" notuyla gösterilir.
 
 Belge seçiliyken sınav, kart, Cornell notu ve zihin haritasının **en az %60'ı belgeye dayanır** ve sayfa kaynağı gösterir (kodla denetlenir: `features/grounding.py`); model konuyu daha iyi öğretmek için örnek, uygulama ve bağlam da ekler. Belgeye dayanmayan her öğe **"Model bilgisi · kontrol et"** etiketiyle gösterilir. Hazırlanan materyaller sağdaki **Materyallerim**'de türlerine göre gruplanır (Özetler, Sınavlar, Kartlar, Cornell, Haritalar, Planlar); grup açılınca konular listelenir, tıklanan materyal pencerede açılır.
 
@@ -93,6 +96,12 @@ Testler (ağ bağlantısı gerektirmez): `pytest -q`
 - **Derlem:** [`evals/derlem/`](evals/derlem): ekibin yazdığı kısa Türkçe ders notları; kişisel veri yok, hazırlayan adı anonimleştirildi.
 - **Koşucu:** `python evals/run_evals.py` → sonuç `evals/sonuclar/<tarih>.json`; token ve süre de kaydedilir.
 - **Hakem:** kural tabanlı kontroller ([`evals/checks.py`](evals/checks.py)): anahtar kelime, yasak ifade, atıf yapılan dosya, soru/madde/kart sayısı, genel bilgi etiketi. Hakemin kendisi birim testlerle sınanır.
+- **Şüpheli soru oranı** (hocanın 5 numaralı proje fikrindeki ölçüt): `python evals/supheli_oran.py` 10 sınav üretir (8 belgeden, 2 genel bilgiden), doğrulayıcının şüpheli bulduğu soruları sayar → `evals/sonuclar/supheli_<tarih>.json`. Doğrulayıcı da bir model olduğu için şüpheli bulunan sorular elle okunup JSON'daki `elle` alanına işaretlenir.
+
+| Tarih | Model | Üretim | Doğrulanan soru | Şüpheli | Oran |
+|---|---|---|---|---|---|
+| _(ilk koşu bekleniyor)_ | `gemini-3.1-flash-lite` | 10 | – | – | – |
+
 - **Ölçülmeyenler:** cevapların anlamsal doğruluğu insan etiketiyle kalibre edilmedi; LLM hakem kullanılmadı.
 - **Kırmızı takım:** [`docs/red_team.md`](docs/red_team.md) (10 saldırı planı; sonuçlar denendikçe doldurulur).
 - **Birim testleri:** 80 ağsız test (sahte model ve sahte gömmeyle), GitHub Actions'ta her push'ta; arayüz duman testi bütün sayfaları açar.
@@ -104,12 +113,14 @@ Testler (ağ bağlantısı gerektirmez): `pytest -q`
 | İstek | Girdi token | Çıktı token | İstek başına |
 |---|---|---|---|
 | Asistan | 2.200 | 350 | $0,0011 |
-| Sınav (10 soru) | 3.000 | 2.600 | $0,0047 |
+| Sınav (10 soru + doğrulama çağrısı) | 8.000 | 3.000 | $0,0065 |
 | Özet | 2.400 | 900 | $0,0020 |
 | Bilgi kartları | 2.600 | 1.200 | $0,0025 |
 | İngilizce (10 soru) | 500 | 2.400 | $0,0037 |
+| Cornell notu | 2.600 | 1.400 | $0,0028 |
+| Zihin haritası | 2.600 | 600 | $0,0016 |
 
-**1.000 aktif kullanıcı / ay:** ≈ **$293** (kullanıcı başına günde 3 asistan sorusu, 0,5 sınav, 0,3 özet, 0,3 kart seti, 0,7 İngilizce testi + ayda ~2 PDF gömme; varsayımlar betikte). Token sayıları ilk eval koşusuyla güncellenecek (şu an gözleme dayalı tahmin).
+**1.000 aktif kullanıcı / ay:** ≈ **$334** (kullanıcı başına günde 3 asistan sorusu, 0,5 sınav, 0,3 özet, 0,3 kart seti, 0,1 Cornell, 0,1 harita, 0,7 İngilizce testi + ayda ~2 PDF gömme; varsayımlar betikte). Doğrulama çağrısı sınav maliyetini ~%40 artırır (aylık +$28); bunu, yanlış cevap anahtarlı sorunun öğrenciye yanlış öğretmesini önlemek için kabul ettik. Token sayıları ilk eval koşusuyla güncellenecek (şu an gözleme dayalı tahmin).
 
 **Kaldıraçlar:** kaydedilen çıktıların tekrar açılması bedava; belgede ilgili bölüm yoksa kaynaklı çağrı yapılmaz; en ucuz model birincil, pahalı model yalnızca yedek; `max_tokens` ve bağlam sınırı. Değerlendirilip henüz uygulanmayan: aynı belge + konu için özet önbelleği, Gemini bağlam önbelleği.
 

@@ -98,6 +98,11 @@ CSS = """
 .sp-planday {display: flex; gap: 14px; padding: 12px 0; border-bottom: 1px solid #E2E6EF;}
 .sp-planday .d {flex: none; width: 92px; font-weight: 800; color: #141A2B;}
 .sp-today {background: #F2F5FE; border-radius: 10px; padding: 12px 10px;}
+.sp-topic {padding: 8px 0;}
+.sp-topic .n {display: flex; justify-content: space-between; gap: 10px; font-size: 14px;}
+.sp-topic .n span {color: #5A6275; font-size: 13px; white-space: nowrap;}
+.sp-topic .bar {height: 8px; border-radius: 4px; background: #EEF1F7; margin-top: 5px; overflow: hidden;}
+.sp-topic .bar div {height: 100%; border-radius: 4px;}
 </style>
 """
 
@@ -218,7 +223,9 @@ def render_results(questions: list[QuizQuestion], choices: list[int | None]) -> 
         st.markdown(
             f'<div class="sp-point"><b>{i}. {html.escape(q.question)}</b><br>{mark} · '
             f"Doğru cevap: {html.escape(q.options[q.correct_index])}<br>"
-            f'<span class="sp-muted">{html.escape(q.explanation)}</span><br>{src_tag(q.source)}</div>',
+            f'<span class="sp-muted">{html.escape(q.explanation)}</span><br>{src_tag(q.source)}'
+            + (f'<span class="sp-gen">Şüpheli soru · {html.escape(q.flag)}</span>' if q.flag else "")
+            + "</div>",
             unsafe_allow_html=True,
         )
     return correct
@@ -573,3 +580,29 @@ def render_pomodoro() -> None:
     import streamlit.components.v1 as components
 
     components.html(POMODORO_HTML, height=128)
+
+
+def verification_note(quiz) -> str:
+    """Sınavın doğrulama durumunu tek satırda anlatır (HTML)."""
+    if quiz.verified is None:
+        return ""
+    if not quiz.verified:
+        return '<div class="sp-warn">Doğrulama şu an yapılamadı; soruları notlarınla karşılaştır.</div>'
+    flagged = sum(q.flag is not None for q in quiz.questions)
+    if not flagged:
+        return '<div class="sp-small">Sorular ikinci bir kontrolden geçti; şüpheli soru bulunmadı.</div>'
+    return (f'<div class="sp-warn">Kontrolde {flagged} soru şüpheli bulundu; sonuçta gerekçesiyle '
+            "işaretlenir ve zayıf konu raporuna katılmaz.</div>")
+
+
+def render_weak_topics(stats) -> None:
+    """Konu başına başarı çubuğu; zayıf konular turuncu."""
+    for s in stats:
+        pct = round(s.rate * 100)
+        color = "#B4441A" if s.weak else ("#8A5A00" if pct < 80 else "#166534")
+        st.markdown(
+            f'<div class="sp-topic"><div class="n"><b>{html.escape(s.topic)}</b>'
+            f'<span>{s.correct}/{s.total} doğru · %{pct}</span></div>'
+            f'<div class="bar"><div style="width:{max(pct, 3)}%;background:{color}"></div></div></div>',
+            unsafe_allow_html=True,
+        )

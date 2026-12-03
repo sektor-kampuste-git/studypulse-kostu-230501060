@@ -44,7 +44,7 @@ def test_guest_mode_opens_home_with_panels(app):
 
 def test_every_menu_page_opens_without_errors(app):
     next(b for b in app.button if b.label == "Girişsiz dene").click().run()
-    for label in ["Asistan", "Belgesiz çalış (genel bilgi)"]:
+    for label in ["Asistan", "Zayıf konularım", "Belgesiz çalış (genel bilgi)"]:
         next(b for b in app.sidebar.button if b.label == label).click().run()
         assert not app.exception, label
     next(b for b in app.sidebar.button if b.label.startswith("Bugünün 10 sorusu")).click().run()

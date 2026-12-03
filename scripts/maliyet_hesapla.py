@@ -25,13 +25,15 @@ PRICE_EMBED = 0.15  # varsayım: gömme modeli, USD / 1M token
 # vaka türlerine göre bu değerler ölçümle güncellenir.
 REQUESTS = {
     "asistan": (2_200, 350),
-    "sinav": (3_000, 2_600),
+    "sinav": (8_000, 3_000),  # üretim (3.000 / 2.600) + doğrulama çağrısı (~5.000 / ~400)
     "ozet": (2_400, 900),
     "kart": (2_600, 1_200),
     "ingilizce": (500, 2_400),
+    "cornell": (2_600, 1_400),
+    "harita": (2_600, 600),
 }
 # 1.000 aktif kullanıcı için bir kullanıcının günlük ortalama kullanımı (varsayım)
-DAILY_USE = {"asistan": 3, "sinav": 0.5, "ozet": 0.3, "kart": 0.3, "ingilizce": 0.7}
+DAILY_USE = {"asistan": 3, "sinav": 0.5, "ozet": 0.3, "kart": 0.3, "ingilizce": 0.7, "cornell": 0.1, "harita": 0.1}
 EMBED_TOKENS_PER_USER_MONTH = 60_000  # ayda ~2 PDF (her biri ~30 sayfa) yükleme
 
 

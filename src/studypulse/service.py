@@ -24,7 +24,9 @@ from studypulse.features.flashcards import generate_flashcards
 from studypulse.features.general import general_answer, general_flashcards
 from studypulse.features.methods import generate_cornell, generate_mind_map
 from studypulse.features.plan import PlanDay, extract_topics, schedule
-from studypulse.features.quiz import generate_general_quiz, generate_topic_quiz
+from studypulse.features.quiz import generate_general_quiz, topic_quiz_with_context
+from studypulse.features.report import TopicStat, attempt_payload, weak_topics
+from studypulse.features.verify import verify
 from studypulse.features.summary import summarize
 from studypulse.llm import LLMClient, StructuredResult
 from studypulse.rag import (
@@ -245,11 +247,30 @@ class StudyService:
         g = general_answer(self._client, question).value
         return AssistantReply(g.answer, [], g.explanation, general=True, confident=g.confident)
 
-    def quiz(self, topic: str, count: int = 10) -> StructuredResult[Quiz]:
-        """10 soruluk kısa sınav."""
+    def quiz(self, topic: str, count: int = 10, *, check: bool = True) -> StructuredResult[Quiz]:
+        """10 soruluk kısa sınav; ``check`` açıkken doğrulama çağrısıyla denetlenir.
+
+        Doğrulayıcının şüpheli bulduğu soruların ``flag`` alanı dolar (bkz. ``features.verify``).
+        """
         if self.mode == "general":
-            return generate_general_quiz(self._client, topic, count=count)
-        return generate_topic_quiz(self._client, self._retriever, topic, count=count)
+            result, context = generate_general_quiz(self._client, topic, count=count), None
+        else:
+            result, context = topic_quiz_with_context(self._client, self._retriever, topic, count=count)
+        return verify(self._client, result, context) if check else result
+
+    @staticmethod
+    def record_attempt(
+        repo: Repository, course_id: str, quiz: Quiz, choices: list[int | None], doc_key: str | None
+    ) -> int:
+        """Çözülen sınavın sonucunu kaydeder (zayıf konu raporu için); doğru sayısını döndürür."""
+        payload = attempt_payload(quiz, choices, doc_key)
+        repo.save_item(course_id, "attempt", f"Çözüm: {quiz.topic} · {payload['score']}/{payload['total']}", payload)
+        return payload["score"]
+
+    @staticmethod
+    def weak_topics(repo: Repository) -> list[TopicStat]:
+        """Bütün çözümlerden konu konu başarı; en zayıf konu en üstte."""
+        return weak_topics([i.payload for i in repo.list_items() if i.kind == "attempt"])
 
     def flashcards(self, topic: str = "", count: int = 12) -> StructuredResult[FlashcardSet]:
         """Bilgi kartı destesi."""

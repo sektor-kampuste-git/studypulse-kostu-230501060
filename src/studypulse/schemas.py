@@ -51,6 +51,8 @@ class QuizQuestion(BaseModel):
     correct_index: int = Field(ge=0, le=3)
     explanation: str = Field(min_length=10)
     source: SourceRef | None = None
+    topic: str | None = Field(default=None, max_length=60, description="Sorunun ölçtüğü kavram (1-4 kelime)")
+    flag: str | None = Field(default=None, max_length=300, description="Doğrulayıcının notu; kod doldurur")
 
     @field_validator("options")
     @classmethod
@@ -72,10 +74,14 @@ class QuizQuestion(BaseModel):
 
 
 class Quiz(BaseModel):
-    """Kısa sınav. Doğru şıkkın hep en uzun şık olması gibi ipuçlarını engeller."""
+    """Kısa sınav. Doğru şıkkın hep en uzun şık olması gibi ipuçlarını engeller.
+
+    ``verified``: doğrulama çağrısı yapıldıysa True, yapılamadıysa False, eski kayıtlarda None.
+    """
 
     topic: str = Field(min_length=1)
     questions: list[QuizQuestion] = Field(min_length=1, max_length=20)
+    verified: bool | None = None
 
     @model_validator(mode="after")
     def _no_longest_answer_pattern(self) -> Quiz:
@@ -211,4 +217,32 @@ class MindMap(BaseModel):
         names = [b.name.strip().casefold() for b in self.branches]
         if len(set(names)) != len(names):
             raise ValueError("aynı ana dal iki kez yazılmış")
+        return self
+
+
+class QuestionCheck(BaseModel):
+    """Doğrulayıcının tek soru hakkındaki kararı."""
+
+    index: int = Field(ge=0, description="0'dan başlayan soru sırası")
+    ok: bool
+    problem: str | None = Field(default=None, max_length=300)
+
+    @model_validator(mode="after")
+    def _problem_when_not_ok(self) -> QuestionCheck:
+        """Şüpheli bulunan sorunun gerekçesi yazılmalı; kullanıcıya bu gerekçe gösterilir."""
+        if not self.ok and not (self.problem or "").strip():
+            raise ValueError("şüpheli bulunan sorunun 'problem' alanı dolu olmalı")
+        return self
+
+
+class QuizReview(BaseModel):
+    """Doğrulama çağrısının çıktısı: her soru için bir karar."""
+
+    checks: list[QuestionCheck] = Field(min_length=1, max_length=20)
+
+    @model_validator(mode="after")
+    def _unique_indices(self) -> QuizReview:
+        indices = [c.index for c in self.checks]
+        if len(set(indices)) != len(indices):
+            raise ValueError("aynı soru için iki karar var")
         return self

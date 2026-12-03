@@ -37,7 +37,7 @@ def test_general_mode_answers_without_sources():
 
 def test_general_quiz_needs_exactly_ten_questions():
     llm = FakeLLM([quiz_json(7), quiz_json(10)])
-    result = StudyService(llm, FakeEmbedder()).quiz("Termodinamik")
+    result = StudyService(llm, FakeEmbedder()).quiz("Termodinamik", check=False)
     assert len(result.value.questions) == 10 and len(result.calls) == 2
     assert "tam olarak 10" in llm.received[1][-1]["content"]
 
@@ -56,7 +56,7 @@ def test_general_quiz_requires_topic():
 def test_notes_quiz_rejects_questions_without_source(sample_pdf_bytes):
     good = quiz_json(10, source={"file": "ornek_ders.pdf", "page": 1})
     service, llm, _, _ = notes_service([quiz_json(10), good], sample_pdf_bytes)
-    result = service.quiz("IaaS hizmet")
+    result = service.quiz("IaaS hizmet", check=False)
     assert len(result.calls) == 2 and "source" in llm.received[1][-1]["content"]
 
 
@@ -155,5 +155,5 @@ def test_quiz_asking_about_document_author_is_rejected(sample_pdf_bytes):
     bad = json.loads(quiz_json(10, source=src))
     bad["questions"][0]["question"] = "Bu ders notlarını hazırlayan öğretim üyesi kimdir?"
     service, llm, _, _ = notes_service([json.dumps(bad), quiz_json(10, source=src)], sample_pdf_bytes)
-    result = service.quiz("")
+    result = service.quiz("", check=False)
     assert len(result.calls) == 2 and "üstverisini" in llm.received[1][-1]["content"]

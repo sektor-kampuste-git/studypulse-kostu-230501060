@@ -16,7 +16,9 @@ RULES = """2. Her soruda 4 şık, tek doğru cevap olsun. Çeldiriciler makul am
 6. Kapak sayfası, hazırlayan/öğretim üyesi adı, tarih, ders kodu, sayfa numarası, logo gibi
    ÜSTVERİLERİ asla sorma ya da özetleme; yalnızca dersin kavramlarını, tanımlarını,
    ilişkilerini ve uygulamalarını kullan.
-7. Türkçe yaz."""
+7. "topic" alanına sorunun ölçtüğü kavramı 1-4 kelimeyle yaz (ör. "Lenz yasası"); aynı kavramı
+   ölçen sorularda aynı yazımı kullan. "flag" alanını boş bırak.
+8. Türkçe yaz."""
 
 NOTES_PROMPT = f"""Sen üniversite sınavları için çoktan seçmeli soru hazırlayan bir öğretim asistanısın.
 1. {ENRICH_RULES}
@@ -46,12 +48,20 @@ def generate_topic_quiz(
     client: LLMClient, retriever: Retriever, topic: str, *, count: int = 10
 ) -> StructuredResult[Quiz]:
     """Konuya en yakın not bölümlerinden ``count`` soruluk, kaynaklı sınav üretir."""
+    return topic_quiz_with_context(client, retriever, topic, count=count)[0]
+
+
+def topic_quiz_with_context(
+    client: LLMClient, retriever: Retriever, topic: str, *, count: int = 10
+) -> tuple[StructuredResult[Quiz], str]:
+    """``generate_topic_quiz`` ile aynı; ek olarak modele verilen notları döndürür
+    (doğrulama çağrısı aynı notlarla yapılır)."""
     hits = retriever.retrieve(
         topic or "dersin önemli kavramları", k=6, min_score=0.2 if topic.strip() else 0.0
     )
     if not hits:
         raise NotEnoughContextError("Seçili kaynaklarda bu konuyla ilgili bir bölüm bulunamadı.")
-    return _notes_quiz(client, hits, topic, count)
+    return _notes_quiz(client, hits, topic, count), build_context(hits)
 
 
 def _notes_quiz(client: LLMClient, hits: list[SearchHit], topic: str, count: int):
