@@ -7,7 +7,7 @@ Kendi ders notlarından çalışan üniversite öğrencileri için, PDF'ten **sa
 | Özellik | Ne yapar | Belge seçiliyken | Belgesiz |
 |---|---|---|---|
 | Kitaplığım | PDF/TXT yükle ya da metin yapıştır; ders adı gerekmez, kalıcı saklanır | – | – |
-| Özet hazırla | Madde madde, sayfa kaynaklı; "daha anlaşılır anlatım"; PDF indir | ✅ | – (özet her zaman kaynağa dayanır) |
+| Özet hazırla | Madde madde; çoğu sayfa kaynaklı, model konuyu açmak için kendi bilgisinden de ekler (etiketli); PDF indir | ✅ | – |
 | Sınav hazırla | 10 soru, soru soru ilerler, açıklamalı sonuç | ✅ kaynaklı | ✅ genel bilgi |
 | Kart hazırla | Kavram ↔ tanım kartları | ✅ kaynaklı | ✅ genel bilgi |
 | Çalışma planı | Seçilen sınava kadar konuları günlere dağıtır (konular modelden, günler koddan) | ✅ | – |
@@ -16,7 +16,7 @@ Kendi ders notlarından çalışan üniversite öğrencileri için, PDF'ten **sa
 | Sınav takvimi | Vize/final/quiz/sunum ve kalan gün | – | – |
 | İngilizce alevi | A2–C1, günde 10 soru; bitirince alev yanar, gün kaçarsa söner | – | genel bilgi |
 
-Genel bilgiyle üretilen her çıktı **"Genel bilgi · kontrol et"** etiketiyle gösterilir; sayfa kaynağı yoktur.
+Belge seçiliyken çıktıların **en az %60'ı belgeye dayanır** ve sayfa kaynağı gösterir (kodla denetlenir: `features/grounding.py`); model konuyu daha iyi öğretmek için örnek, uygulama ve bağlam da ekler. Belgeye dayanmayan her öğe **"Model bilgisi · kontrol et"** etiketiyle gösterilir. Hazırlanan materyaller sağdaki **Materyallerim**'de durur, tıklayınca pencerede açılır.
 
 ## Bağlantılar ve durum
 
@@ -115,7 +115,7 @@ Testler (ağ bağlantısı gerektirmez): `pytest -q`
 | Konu | Durum |
 |---|---|
 | **EU AI Act risk sınıfı** | **Sınırlı risk (şeffaflık yükümlülüğü).** Uygulama öğrencinin kendi kullandığı bir öğrenme yardımcısıdır; bir eğitim kurumunun öğrenciyi kabul etmek, değerlendirmek veya yönlendirmek için kullandığı bir sistem değildir; bu yüzden Ek III "eğitim" yüksek risk kapsamına girmez. Omnibus sonrası tarihler: Ek III yüksek risk yükümlülükleri **2 Aralık 2027**'den itibaren; kullanıcıya yapay zekâ ile etkileşimde olduğunu bildirme yükümlülüğü (Madde 50) **2 Ağustos 2026**'dan beri; yapay üretilmiş içeriğin makine okunur işaretlenmesi (50(2)) **2 Aralık 2026**'dan itibaren. |
-| **Şeffaflık** | Arayüzde içeriğin yapay zekâ ile üretildiği belirtilir; belgesiz çıktılar "Genel bilgi · kontrol et" etiketlidir; indirilen özet PDF'inde "Yapay zekâ ile üretilmiştir" notu vardır. |
+| **Şeffaflık** | Arayüzde içeriğin yapay zekâ ile üretildiği belirtilir; belgesiz çıktılar "Model bilgisi · kontrol et" etiketlidir; indirilen özet PDF'inde "Yapay zekâ ile üretilmiştir" notu vardır. |
 | **İnsan onayı noktası** | Çıktılar öneridir: öğrenci her özet maddesinin ve sorunun kaynak sayfasını görüp doğrular; kalıcı silme (belge, sınav) onay ister. Notlandırma yapılmaz. |
 | **KVKK** | Saklanan kişisel veri yalnızca e-posta (Supabase Auth). PDF dosyası saklanmaz; metin parçaları ve vektörler saklanır, kullanıcı silebilir. Veriler AB bölgesinde (Supabase, İrlanda). Arayüzde "kişisel veri içeren dosya yükleme" uyarısı vardır. Gemini ücretsiz katmanında gönderilen içerik sağlayıcı tarafından ürün geliştirmede kullanılabilir; bu kullanıcıya bildirilmelidir. 18 yaş altı kapsam dışıdır. |
 | **Yetki kısıtı** | Supabase'de 9 tablonun hepsinde RLS: kullanıcı yalnızca kendi satırlarını görür; arama fonksiyonu `security invoker`. Uygulama yalnızca **publishable** anahtar kullanır. Gizli bilgiler `.env`'de, repoda yok. |
@@ -146,7 +146,7 @@ Ekip; ürün kararlarını (hedef kullanıcı, akış, tasarım yönü, özellik
 |---|---|
 | Supabase ücretsiz projesi 1 hafta kullanılmazsa uykuya geçer | Panelden "Restore" ile açılır |
 | Gemini ücretsiz katmanında yoğun saatlerde 503 | Yedek modele geçilir; ikisi de meşgulse anlaşılır mesaj |
-| Sınav ve özet üretimi 10-30 sn sürebilir | Düşünme tokenları ve JSON doğrulaması nedeniyle; hızlandırma yol haritasında |
+| Sınav ve özet üretimi birkaç saniye ile 20 sn arası sürebilir | `LLM_REASONING_EFFORT=minimal` ile düşünme süresi en aza indirildi; JSON doğrulaması ve yeniden deneme süre ekleyebilir |
 | Taranmış (görüntü) PDF'ler | "Seçilebilir metin yok" uyarısı |
 | Genel bilgi modu ve İngilizce | Kaynak gösterilemez; "kontrol et" etiketi |
 | Girişsiz mod | Veriler yalnızca o sekmede, yenilenince silinir |
@@ -155,7 +155,7 @@ Ekip; ürün kararlarını (hedef kullanıcı, akış, tasarım yönü, özellik
 ## Yol haritası ve bilinen eksikler
 
 1. Canlı demo (Streamlit Community Cloud) ve ilk eval koşusu; CI'da eval (anahtar GitHub Secrets'a eklenince)
-2. Hız: üretim sırasında akış (streaming) ve daha kısa çıktılar; kaydedilen materyallerin sağ panelde gösterilmesi
+2. Hız: üretim sırasında akış (streaming); aynı belge + konu için önbellek
 3. YKS/LGS: veli onayı (KVKK) ve doğrulanmış soru bankasıyla
 
 ## Lisans

@@ -25,7 +25,7 @@ Sınav sırasında kopya, kurumların öğrenciyi değerlendirmesi/sınıflandı
 
 | Risk | Önlem |
 |---|---|
-| Uydurma bilgi | Belge modunda yalnızca getirilen sayfalar modele verilir; atıf yapılan her sayfa kodla doğrulanır; belgede yoksa genel bilgiye geçilir ve **"Genel bilgi · kontrol et"** etiketi gösterilir; model emin değilse `confident: false` döner ve kullanıcıya söylenir |
+| Uydurma bilgi | Belge modunda yalnızca getirilen sayfalar modele verilir; atıf yapılan her sayfa kodla doğrulanır; belgede yoksa genel bilgiye geçilir ve **"Model bilgisi · kontrol et"** etiketi gösterilir; model emin değilse `confident: false` döner ve kullanıcıya söylenir |
 | Şemaya uymayan çıktı | Pydantic şemaları + en fazla 3 deneme; başarısızsa kullanıcıya anlaşılır hata |
 | Üstveri soruları ("notu hazırlayan kim?") | Komutta yasak + kodla reddedilip yeniden üretilir (`check_no_metadata`) |
 | Belgeye gömülü talimat (prompt injection) | Belge `<notlar>` içinde veri olarak işaretlenir; komut içindeki talimatlara uyulmamasını söyler; eval vakaları A07, Q03 |

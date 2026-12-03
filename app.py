@@ -196,15 +196,15 @@ with st.sidebar:
                 except MODEL_ERRORS as err:
                     st.warning(str(err))
 
-    st.markdown('<div class="sp-label">KİTAPLIĞIM</div>', unsafe_allow_html=True)
-    if not docs:
-        st.caption("Henüz belge yok. **+ PDF yükle** ile başla.")
     current_page = ss.get("page", "work")
-    for key, d in doc_keys.items():
-        active = current_page == "work" and ss.get("doc_key") == key
-        with st.container(key=f"{'navon' if active else 'nav'}_doc{hashlib.md5(key.encode()).hexdigest()[:10]}"):
-            if st.button(f"{d.file} · {d.pages} sf.", key=f"doc-{key}", width="stretch"):
-                go("work", doc_key=key)
+    with st.expander(f"Kitaplığım · {len(docs)} belge", expanded=doc is not None or len(docs) <= 3):
+        if not docs:
+            st.caption("Henüz belge yok. **+ PDF yükle** ile başla.")
+        for key, d in doc_keys.items():
+            active = current_page == "work" and ss.get("doc_key") == key
+            with st.container(key=f"{'navon' if active else 'nav'}_doc{hashlib.md5(key.encode()).hexdigest()[:10]}"):
+                if st.button(f"{d.file} · {d.pages} sf.", key=f"doc-{key}", width="stretch"):
+                    go("work", doc_key=key)
 
     st.markdown('<div class="sp-label">ÇALIŞ</div>', unsafe_allow_html=True)
     for page_key, label in [("work", "Belgesiz çalış (genel bilgi)"), ("assistant", "Asistan")]:
@@ -255,13 +255,9 @@ def show_output() -> None:
         choices = quiz_stepper(name, "Sınav", quiz.questions)
         if choices is not None:
             correct = render_results(quiz.questions, choices)
-            st.markdown(f"**{correct}/{len(quiz.questions)} doğru.**")
-            if not ss.get(f"{name}_stored"):
-                save("quiz", f"Sınav: {data['topic']} · {correct}/{len(quiz.questions)}",
-                     {"quiz": data["quiz"], "choices": choices})
-                ss[f"{name}_stored"] = True
+            st.markdown(f"**{correct}/{len(quiz.questions)} doğru.** Bu sınav sağdaki **Materyallerim**'de duruyor.")
     elif kind == "flashcards":
-        render_flashcards(f"deck_{n}", data["cards"])
+        render_flashcards(data["cards"])
     elif kind == "plan":
         render_plan(data["days"], today)
 
@@ -278,6 +274,7 @@ def run_action(action: str, topic: str, exam=None) -> None:
         elif action == "quiz":
             quiz = service.quiz(topic).value
             data = {"quiz": quiz.model_dump(mode="json"), "topic": topic.strip() or label}
+            save("quiz", f"Sınav: {data['topic']} · {len(quiz.questions)} soru", data)
         elif action == "flashcards":
             deck = service.flashcards(topic).value
             data = deck.model_dump(mode="json")
@@ -322,7 +319,7 @@ def page_work() -> None:
             "sınav ve kartlar genel bilgiyle hazırlanır.</div>",
             unsafe_allow_html=True,
         )
-        st.markdown('<div class="sp-warn">Belge seçili değil: çıktılar "Genel bilgi · kontrol et" '
+        st.markdown('<div class="sp-warn">Belge seçili değil: çıktılar "Model bilgisi · kontrol et" '
                     "etiketiyle gelir.</div>", unsafe_allow_html=True)
 
     with st.container(border=True):
@@ -362,19 +359,6 @@ def page_work() -> None:
 
     if "output" in ss:
         show_output()
-    else:
-        recent(limit=5)
-
-
-def recent(limit: int) -> None:
-    """Son kaydedilen çalışmalar."""
-    items = repo.list_items()
-    if not items:
-        return
-    st.markdown('<div class="sp-panel" style="margin-top:14px">Son çalışmaların</div>', unsafe_allow_html=True)
-    for item in items[:limit]:
-        if st.button(item.title, key=f"recent-{item.id}", width="stretch"):
-            go("saved", saved_id=item.id)
 
 
 # --- Asistan --------------------------------------------------------------------------
@@ -405,7 +389,7 @@ def page_assistant() -> None:
         st.rerun()
 
 
-# --- İngilizce ve kayıtlar ---------------------------------------------------------------
+# --- İngilizce ---------------------------------------------------------------
 def page_english() -> None:
     level = ss.get("eng_level", "B1")
     st.markdown(f'<div class="sp-panel">Günlük İngilizce · {level}</div>', unsafe_allow_html=True)
@@ -432,26 +416,6 @@ def page_english() -> None:
         st.markdown(f"**{correct}/{len(quiz.questions)} doğru.** Alevin bugün için yandı.")
 
 
-def page_saved() -> None:
-    item = next((i for i in repo.list_items() if i.id == ss.get("saved_id")), None)
-    if item is None:
-        st.info("Kayıt bulunamadı.")
-        return
-    st.markdown(f'<div class="sp-panel">{html.escape(item.title)}</div>', unsafe_allow_html=True)
-    if item.kind == "summary":
-        summary = Summary.model_validate(item.payload)
-        render_summary(summary)
-        st.download_button("PDF olarak indir", data=summary_to_pdf(summary),
-                           file_name="studypulse-ozet.pdf", mime="application/pdf")
-    elif item.kind == "flashcards":
-        render_flashcards(f"cards-{item.id}", item.payload["cards"])
-    elif item.kind == "plan":
-        render_plan(item.payload["days"], today)
-    elif item.kind == "quiz":
-        quiz = Quiz.model_validate(item.payload["quiz"])
-        render_results(quiz.questions, item.payload["choices"])
-
-
 # --- Sağ panel: haftalık tablo ve sınav takvimi -----------------------------------------------
 @st.dialog("Haftalık ders programı", width="large")
 def timetable_dialog() -> None:
@@ -475,6 +439,51 @@ def timetable_dialog() -> None:
         count = service.save_timetable(repo, new_grid)
         ss.flash = (f"Program kaydedildi ({count} ders saati).", [])
         st.rerun()
+
+
+@st.dialog("Materyal", width="large")
+def material_dialog(item_id: str) -> None:
+    """Kaydedilmiş özet, sınav, kart ya da planı pencere içinde açar."""
+    item = next((i for i in repo.list_items() if i.id == item_id), None)
+    if item is None:
+        st.info("Kayıt bulunamadı.")
+        return
+    st.markdown(f'<div class="sp-panel">{html.escape(item.title)}</div>', unsafe_allow_html=True)
+    if item.kind == "summary":
+        summary = Summary.model_validate(item.payload)
+        render_summary(summary)
+        st.download_button("PDF olarak indir", data=summary_to_pdf(summary),
+                           file_name="studypulse-ozet.pdf", mime="application/pdf")
+    elif item.kind == "flashcards":
+        render_flashcards(item.payload["cards"])
+    elif item.kind == "plan":
+        render_plan(item.payload["days"], today)
+    elif item.kind == "quiz":
+        quiz = Quiz.model_validate(item.payload["quiz"])
+        name = f"dlg_{item.id}_{ss.get(f'dlg_round_{item.id}', 0)}"
+        choices = quiz_stepper(name, "Sınav", quiz.questions, scope="fragment")
+        if choices is not None:
+            correct = render_results(quiz.questions, choices)
+            st.markdown(f"**{correct}/{len(quiz.questions)} doğru.**")
+            if st.button("Yeniden çöz"):
+                ss[f"dlg_round_{item.id}"] = ss.get(f"dlg_round_{item.id}", 0) + 1
+                st.rerun(scope="fragment")
+
+
+KIND_LABEL = {"summary": "Özet", "quiz": "Sınav", "flashcards": "Kartlar", "plan": "Plan"}
+
+
+def materials_panel() -> None:
+    """Hazırlanan materyaller: tıklayınca pencerede açılır."""
+    with st.container(border=True):
+        st.markdown('<div class="sp-panel">Materyallerim</div>', unsafe_allow_html=True)
+        items = [i for i in repo.list_items() if i.kind in KIND_LABEL]
+        if not items:
+            st.caption("Hazırladığın özet, sınav ve kartlar burada durur.")
+        for item in items[:8]:
+            label = item.title if len(item.title) <= 48 else item.title[:46] + "…"
+            if st.button(label, key=f"mat-{item.id}", width="stretch"):
+                material_dialog(item.id)
 
 
 def right_panel() -> None:
@@ -523,11 +532,13 @@ def right_panel() -> None:
 # --- Yerleşim --------------------------------------------------------------------------
 main, right = st.columns([2.7, 1], gap="large")
 with right:
+    materials_panel()
     right_panel()
 with main:
     flash_messages()
-    page = {"work": page_work, "assistant": page_assistant, "english": page_english,
-            "saved": page_saved}.get(ss.get("page", "work"), page_work)
+    page = {"work": page_work, "assistant": page_assistant, "english": page_english}.get(
+        ss.get("page", "work"), page_work
+    )
     try:
         page()
     except ProviderError as err:  # sayfalarda yakalanmayan servis hataları

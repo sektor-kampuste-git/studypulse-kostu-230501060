@@ -15,7 +15,7 @@ from studypulse.schemas import QuizQuestion
 
 BLUE, FLAME, INK, MUTED = "#2747D9", "#F06A2A", "#141A2B", "#5A6275"
 COURSE_COLORS = ["#B4441A", "#2747D9", "#166534", "#6B21A8", "#8A5A00", "#0F766E"]
-GENERAL_TAG = '<span class="sp-gen">Genel bilgi · kontrol et</span>'
+GENERAL_TAG = '<span class="sp-gen">Model bilgisi · kontrol et</span>'
 
 CSS = """
 <style>
@@ -173,10 +173,13 @@ def render_exam(name: str, kind: str, exam_date: date, days_left: int) -> None:
     )
 
 
-def quiz_stepper(name: str, label: str, questions: list[QuizQuestion]) -> list[int] | None:
+def quiz_stepper(
+    name: str, label: str, questions: list[QuizQuestion], *, scope: str = "app"
+) -> list[int] | None:
     """Soruları tek tek gösterir; şıkka tıklanınca sonraki soruya geçer.
 
     Bütün sorular cevaplanınca seçilen şıkların listesini döndürür, o zamana kadar None.
+    Pencere (dialog) içinde ``scope="fragment"`` verilir ki pencere kapanmasın.
     """
     progress = st.session_state.setdefault(name, {"i": 0, "answers": []})
     i = progress["i"]
@@ -197,7 +200,7 @@ def quiz_stepper(name: str, label: str, questions: list[QuizQuestion]) -> list[i
                     if st.button(f"**{'ABCD'[j]}**  {option}", key=f"{name}-{i}-{j}", width="stretch"):
                         progress["answers"].append(j)
                         progress["i"] += 1
-                        st.rerun()
+                        st.rerun(scope=scope)
         st.progress(i / len(questions))
     return None
 
@@ -258,33 +261,64 @@ def render_chat(history: list[dict]) -> None:
         )
 
 
-def render_flashcards(name: str, cards: list[dict]) -> None:
-    """Kartları tek tek gösterir; çevir, önceki, sonraki."""
-    state = st.session_state.setdefault(name, {"i": 0, "back": False})
-    i = min(state["i"], len(cards) - 1)
-    card = cards[i]
-    if state["back"]:
-        source = card.get("source")
-        tag = (
-            f'<span class="sp-tag">{html.escape(source["file"])} · s. {source["page"]}</span>'
-            if source
-            else GENERAL_TAG
-        )
-        body = f'<div class="sp-flash back"><div class="txt">{html.escape(card["back"])}</div>{tag}</div>'
-    else:
-        body = f'<div class="sp-flash"><div class="big">{html.escape(card["front"])}</div></div>'
-    st.markdown(body, unsafe_allow_html=True)
-    st.caption(f"Kart {i + 1} / {len(cards)}")
-    prev_col, flip_col, next_col = st.columns(3)
-    if prev_col.button("Önceki", key=f"{name}-prev", disabled=i == 0, width="stretch"):
-        state.update(i=i - 1, back=False)
-        st.rerun()
-    if flip_col.button("Çevir", key=f"{name}-flip", type="primary", width="stretch"):
-        state["back"] = not state["back"]
-        st.rerun()
-    if next_col.button("Sonraki", key=f"{name}-next", disabled=i >= len(cards) - 1, width="stretch"):
-        state.update(i=i + 1, back=False)
-        st.rerun()
+FLASHCARD_HTML = """<!doctype html><html><head><meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:Manrope,sans-serif;color:#141A2B}
+.scene{perspective:1200px;height:230px;cursor:pointer}
+.card{position:relative;width:100%;height:100%;transition:transform .45s;transform-style:preserve-3d}
+.card.flip{transform:rotateY(180deg)}
+.face{position:absolute;inset:0;backface-visibility:hidden;border-radius:18px;display:flex;flex-direction:column;
+ align-items:center;justify-content:center;text-align:center;padding:24px;box-sizing:border-box}
+.front{background:#fff;border:2px solid #E2E6EF;font-size:24px;font-weight:800}
+.back{background:#F2F5FE;border:2px solid #2747D9;transform:rotateY(180deg);font-size:17px;line-height:1.5;color:#2A3350}
+.tag{margin-top:12px;font-size:12px;padding:2px 9px;border-radius:6px;border:1px solid #D5DBE7;color:#5A6275}
+.gen{border:0;background:#FFF3EC;color:#9A3412;font-weight:700}
+.bar{display:flex;gap:8px;margin-top:12px;align-items:center}
+button{flex:1;font:inherit;font-weight:700;min-height:44px;border-radius:10px;border:1px solid #D5DBE7;background:#fff;color:#141A2B;cursor:pointer}
+button.primary{background:#2747D9;border-color:#2747D9;color:#fff}
+button:disabled{opacity:.4;cursor:default}
+.count{font-size:13px;color:#5A6275;min-width:70px;text-align:center}
+</style></head><body>
+<div class="scene" id="scene" title="Çevirmek için tıkla"><div class="card" id="card">
+<div class="face front" id="front"></div><div class="face back"><div id="back"></div><span class="tag" id="tag"></span></div>
+</div></div>
+<div class="bar"><button id="prev">Önceki</button><button class="primary" id="flip">Çevir</button>
+<span class="count" id="count"></span><button id="next">Sonraki</button></div>
+<script>
+const cards = __CARDS__; let i = 0;
+const $ = (id) => document.getElementById(id);
+function show() {
+  const c = cards[i]; $("card").classList.remove("flip");
+  $("front").textContent = c.front; $("back").textContent = c.back;
+  const tag = $("tag");
+  if (c.source) { tag.textContent = c.source.file + " · s. " + c.source.page; tag.className = "tag"; }
+  else { tag.textContent = "Model bilgisi · kontrol et"; tag.className = "tag gen"; }
+  $("count").textContent = (i + 1) + " / " + cards.length;
+  $("prev").disabled = i === 0; $("next").disabled = i === cards.length - 1;
+}
+const flip = () => $("card").classList.toggle("flip");
+$("scene").onclick = flip; $("flip").onclick = flip;
+$("prev").onclick = () => { if (i > 0) { i--; show(); } };
+$("next").onclick = () => { if (i < cards.length - 1) { i++; show(); } };
+show();
+</script></body></html>"""
+
+
+def render_flashcards(cards: list[dict]) -> None:
+    """Kartları tarayıcı içinde çizer: çevirme ve ileri/geri sunucuya gitmeden, anında çalışır.
+
+    Metinler JavaScript'te ``textContent`` ile basılır (HTML olarak yorumlanmaz).
+    """
+    import json
+
+    import streamlit.components.v1 as components
+
+    data = json.dumps(
+        [{"front": c["front"], "back": c["back"], "source": c.get("source")} for c in cards],
+        ensure_ascii=True,
+    ).replace("</", "<\\/")
+    components.html(FLASHCARD_HTML.replace("__CARDS__", data), height=310)
 
 
 def render_plan(days: list[dict], today: date) -> None:
