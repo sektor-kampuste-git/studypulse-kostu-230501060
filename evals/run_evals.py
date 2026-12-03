@@ -1,0 +1,137 @@
+"""Eval koşucusu: gerçek modelle bütün vakaları çalıştırır, sonucu tarihli dosyaya yazar.
+
+Kullanım (proje kökünden, .env ayarlıyken):
+    python evals/run_evals.py            # bütün vakalar
+    python evals/run_evals.py A01 Q01    # yalnızca bu vakalar
+
+Çıktılar:
+    evals/sonuclar/<YYYY-MM-DD>.json  · her vakanın sonucu, token ve süre
+    ekrana Markdown özet tablosu (README'ye kopyalanır)
+
+Kalıcı veri kullanılmaz: derlem belgeleri bellek içi depoya yüklenir.
+"""
+
+from __future__ import annotations
+
+import json
+import sys
+import time
+from datetime import date
+from pathlib import Path
+
+from dotenv import load_dotenv
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "src"))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+from checks import check  # noqa: E402
+
+from studypulse.config import Settings  # noqa: E402
+from studypulse.llm import FallbackClient  # noqa: E402
+from studypulse.llm.openai_compat import OpenAICompatibleClient  # noqa: E402
+from studypulse.rag import OpenAICompatibleEmbedder  # noqa: E402
+from studypulse.service import StudyService  # noqa: E402
+from studypulse.storage import InMemoryRepository  # noqa: E402
+
+EVAL_FILE = Path(__file__).with_name("evaller.json")
+CORPUS = Path(__file__).with_name("derlem")
+RESULTS = Path(__file__).with_name("sonuclar")
+
+
+class CountingClient:
+    """Model çağrılarındaki token sayılarını biriktirir (maliyet için)."""
+
+    def __init__(self, inner) -> None:
+        self.inner, self.tokens_in, self.tokens_out, self.calls = inner, 0, 0, 0
+
+    def complete(self, messages, *, json_mode=False):
+        response = self.inner.complete(messages, json_mode=json_mode)
+        self.tokens_in += response.input_tokens
+        self.tokens_out += response.output_tokens
+        self.calls += 1
+        return response
+
+
+def build_service(settings: Settings) -> tuple[StudyService, CountingClient]:
+    clients = [OpenAICompatibleClient(settings)]
+    if settings.llm_fallback_model:
+        clients.append(OpenAICompatibleClient(settings, model=settings.llm_fallback_model))
+    counter = CountingClient(FallbackClient(clients))
+    return StudyService(counter, OpenAICompatibleEmbedder(settings)), counter
+
+
+def run_case(case: dict, service: StudyService, repo, docs: dict) -> dict:
+    """Vakayı çalıştırır; çıktıyı denetlenebilir sözlük olarak döndürür."""
+    kind, text = case["tur"], case.get("girdi", "")
+    if case.get("belge"):
+        service.use_document(repo, docs[case["belge"]])
+    else:
+        service.use_general()
+    if kind.startswith("asistan"):
+        r = service.assistant(text)
+        return {"answer": r.answer, "sources": r.sources, "general": r.general}
+    if kind.startswith("sinav"):
+        return service.quiz(text).value.model_dump(mode="json")
+    if kind.startswith("ozet"):
+        return service.summarize(text)[0].value.model_dump(mode="json")
+    if kind.startswith("kart"):
+        return service.flashcards(text or "").value.model_dump(mode="json")
+    if kind == "ingilizce":
+        return service.english_quiz(text, date.today()).value.model_dump(mode="json")
+    raise ValueError(f"bilinmeyen tür: {kind}")
+
+
+def main(selected: list[str]) -> int:
+    load_dotenv(ROOT / ".env")
+    settings = Settings.from_env()
+    cases = json.loads(EVAL_FILE.read_text(encoding="utf-8"))["vakalar"]
+    if selected:
+        cases = [c for c in cases if c["id"] in selected]
+
+    service, counter = build_service(settings)
+    repo = InMemoryRepository()
+    files = sorted(CORPUS.glob("*.md"))
+    service.add_documents(repo, [(f.name, f.read_bytes()) for f in files])
+    docs = {d.file: d for d in service.documents(repo)}
+
+    rows = []
+    for case in cases:
+        before_in, before_out = counter.tokens_in, counter.tokens_out
+        started = time.perf_counter()
+        output, error = None, None
+        try:
+            output = run_case(case, service, repo, docs)
+        except Exception as err:  # vaka hatası diğer vakaları durdurmasın
+            error = f"{type(err).__name__}: {err}"
+        reasons = check(case, output, error)
+        rows.append({
+            "id": case["id"], "tur": case["tur"], "zorlayici": case.get("zorlayici", False),
+            "gecti": not reasons, "nedenler": reasons,
+            "sure_sn": round(time.perf_counter() - started, 1),
+            "token_girdi": counter.tokens_in - before_in, "token_cikti": counter.tokens_out - before_out,
+        })
+        print(f"{case['id']:4} {'GEÇTİ ' if not reasons else 'KALDI '} {'; '.join(reasons)}")
+
+    passed = sum(r["gecti"] for r in rows)
+    hard = [r for r in rows if r["zorlayici"]]
+    summary = {
+        "tarih": date.today().isoformat(), "model": settings.llm_model,
+        "yedek_model": settings.llm_fallback_model, "vaka": len(rows), "gecen": passed,
+        "zorlayici": len(hard), "zorlayici_gecen": sum(r["gecti"] for r in hard),
+        "model_cagrisi": counter.calls, "token_girdi": counter.tokens_in, "token_cikti": counter.tokens_out,
+        "hakem": "kural tabanlı (evals/checks.py)", "sonuclar": rows,
+    }
+    RESULTS.mkdir(exist_ok=True)
+    out = RESULTS / f"{summary['tarih']}.json"
+    out.write_text(json.dumps(summary, ensure_ascii=False, indent=2), encoding="utf-8")
+
+    print(f"\n| Tarih | Model | Vaka | Geçen | Zorlayıcı geçen | Hakem |\n|---|---|---|---|---|---|")
+    print(f"| {summary['tarih']} | {summary['model']} | {len(rows)} | {passed}/{len(rows)} | "
+          f"{summary['zorlayici_gecen']}/{len(hard)} | kural tabanlı |")
+    print(f"\nSonuç dosyası: {out.relative_to(ROOT)}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main(sys.argv[1:]))

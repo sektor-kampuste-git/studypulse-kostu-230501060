@@ -1,0 +1,39 @@
+name: Eval
+
+# Gerçek modelle eval setini çalıştırır. Anahtarlar GitHub Secrets'tan gelir
+# (Settings → Secrets and variables → Actions): LLM_BASE_URL, LLM_API_KEY, LLM_MODEL,
+# isteğe bağlı LLM_FALLBACK_MODEL. Anahtar yoksa iş atlanır, CI kırmızı olmaz.
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 6 * * 1"  # her pazartesi 09:17 (İstanbul)
+
+jobs:
+  eval:
+    runs-on: ubuntu-latest
+    env:
+      LLM_BASE_URL: ${{ secrets.LLM_BASE_URL }}
+      LLM_API_KEY: ${{ secrets.LLM_API_KEY }}
+      LLM_MODEL: ${{ secrets.LLM_MODEL }}
+      LLM_FALLBACK_MODEL: ${{ secrets.LLM_FALLBACK_MODEL }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Anahtar var mı?
+        id: keys
+        run: echo "ok=${{ env.LLM_API_KEY != '' }}" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-python@v5
+        if: steps.keys.outputs.ok == 'true'
+        with:
+          python-version: "3.12"
+          cache: pip
+      - if: steps.keys.outputs.ok == 'true'
+        run: pip install -r requirements.txt
+      - name: Eval
+        if: steps.keys.outputs.ok == 'true'
+        run: python evals/run_evals.py
+      - name: Sonuçları sakla
+        if: steps.keys.outputs.ok == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: eval-sonuclari
+          path: evals/sonuclar/
