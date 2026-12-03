@@ -39,3 +39,16 @@ def test_max_tokens_out_of_range_is_rejected():
     env = {**VALID_ENV, "LLM_MAX_TOKENS": "999999"}
     with pytest.raises(ConfigError):
         Settings.from_env(env)
+
+
+def test_embedding_falls_back_to_chat_provider():
+    settings = Settings.from_env(VALID_ENV)
+    assert settings.embedding_model == "gemini-embedding-001"
+    assert settings.effective_embedding_base_url.startswith("https://openrouter.ai")
+    assert settings.effective_embedding_api_key == "sk-test-123"
+
+
+def test_separate_embedding_provider_is_used_when_given():
+    env = {**VALID_ENV, "EMBEDDING_BASE_URL": "http://localhost:11434/v1", "EMBEDDING_API_KEY": "x"}
+    settings = Settings.from_env(env)
+    assert settings.effective_embedding_base_url.startswith("http://localhost:11434")

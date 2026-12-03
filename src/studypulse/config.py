@@ -33,6 +33,19 @@ class Settings(BaseModel):
     llm_model: str = Field(min_length=1)
     llm_max_tokens: int = Field(default=1024, ge=64, le=8192)
     llm_temperature: float = Field(default=0.2, ge=0.0, le=1.0)
+    embedding_model: str = Field(default="gemini-embedding-001", min_length=1)
+    embedding_base_url: HttpUrl | None = None
+    embedding_api_key: SecretStr | None = None
+
+    @property
+    def effective_embedding_base_url(self) -> str:
+        """Gömme sağlayıcısının adresi; ayrıca verilmemişse sohbet sağlayıcısınınki."""
+        return str(self.embedding_base_url or self.llm_base_url)
+
+    @property
+    def effective_embedding_api_key(self) -> str:
+        """Gömme anahtarı; ayrıca verilmemişse sohbet anahtarı kullanılır."""
+        return (self.embedding_api_key or self.llm_api_key).get_secret_value()
 
     @field_validator("llm_api_key")
     @classmethod
@@ -62,6 +75,12 @@ class Settings(BaseModel):
             "llm_temperature": source.get("LLM_TEMPERATURE", 0.2),
         }
         missing = [name.upper() for name, val in raw.items() if val is None]
+        optional = {
+            "embedding_model": source.get("EMBEDDING_MODEL"),
+            "embedding_base_url": source.get("EMBEDDING_BASE_URL"),
+            "embedding_api_key": source.get("EMBEDDING_API_KEY"),
+        }
+        raw.update({k: v for k, v in optional.items() if v})
         if missing:
             raise ConfigError(f"Eksik ortam değişkenleri: {', '.join(missing)}")
         try:
