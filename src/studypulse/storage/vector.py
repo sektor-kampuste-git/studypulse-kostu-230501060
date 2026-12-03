@@ -32,6 +32,10 @@ class CourseVectorStore:
         """Parçaları veritabanına yazar."""
         self._repo.add_chunks(self._course_id, chunks, vectors)
 
+    def all_chunks(self) -> list[Chunk]:
+        """Seçili kaynakların bütün parçaları (anahtar kelime araması için; okumalar önbellekte)."""
+        return [c for c in self._repo.list_chunks(self._course_id) if self._files is None or c.file in self._files]
+
     def search(self, query_vector: np.ndarray, k: int = 5) -> list[SearchHit]:
         """Aramayı veritabanında yapar."""
         return self._repo.match_chunks(self._course_id, query_vector, k, self._files)
