@@ -56,6 +56,13 @@ def from_eval(path: Path) -> dict[str, tuple[int, int]]:
     }
 
 
+def monthly_cost(requests: dict | None = None, users: int = 1_000) -> float:
+    """``users`` aktif kullanıcı için aylık model + gömme maliyeti (USD)."""
+    requests = requests or REQUESTS
+    per_user_day = sum(cost(*requests[k]) * n for k, n in DAILY_USE.items())
+    return per_user_day * 30 * users + users * EMBED_TOKENS_PER_USER_MONTH / 1e6 * PRICE_EMBED
+
+
 def main(args: list[str]) -> None:
     requests = dict(REQUESTS)
     if args:
@@ -65,8 +72,7 @@ def main(args: list[str]) -> None:
         print(f"| {name} | {tin:,} | {tout:,} | ${cost(tin, tout):.5f} |")
 
     per_user_day = sum(cost(*requests[k]) * n for k, n in DAILY_USE.items())
-    users = 1_000
-    monthly = per_user_day * 30 * users + users * EMBED_TOKENS_PER_USER_MONTH / 1e6 * PRICE_EMBED
+    monthly = monthly_cost(requests)
     print(f"\nKullanıcı başına günlük: ${per_user_day:.4f}")
     print(f"1.000 kullanıcı / ay (gömme dahil): ${monthly:,.2f}")
 

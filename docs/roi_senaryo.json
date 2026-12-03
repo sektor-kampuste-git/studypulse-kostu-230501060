@@ -1,0 +1,26 @@
+{
+  "ad": "StudyPulse · 1.000 aktif öğrenci (bir fakülte pilotu)",
+  "aciklama": "GEÇİCİ: sayıların çoğu varsayımdır; anket ve pilot ölçümüyle güncellenecek. Tasarruf yalnızca hazırlık işlerinden (özet, sınav, kart, Cornell, harita) hesaplanır; asistan ve İngilizce tasarrufa katılmaz ama maliyete katılır.",
+  "kullanici": 1000,
+  "ay_gun": 30,
+  "gunluk_hazirlik_istegi_kisi_basi": 1.3,
+  "dakika_once": 40,
+  "dakika_sonra": 12,
+  "ogrenci_saat_degeri_usd": 3.0,
+  "hata_orani": 0.10,
+  "hata_maliyeti_usd": 0.5,
+  "aylik_platform_usd": 25,
+  "aylik_bakim_saat": 20,
+  "bakim_saatlik_usd": 15,
+  "kurulum_saat": 80,
+  "kurulum_saatlik_usd": 15,
+  "varsayimlar": {
+    "dakika_once": "Bir PDF bölümünden elle özet/10 soru/kart hazırlamak ~40 dk (ekip tahmini; kullanim_senaryosu.md §1)",
+    "dakika_sonra": "Üretilen materyali okuyup kaynak sayfayla kontrol etmek ~12 dk (tahmin)",
+    "ogrenci_saat_degeri_usd": "Öğrenci zamanının parasal karşılığı; Türkiye'de yarı zamanlı öğrenci işi saat ücreti düzeyinde varsayım",
+    "hata_orani": "Eval geçme oranı ve şüpheli soru oranı ölçülünce güncellenecek",
+    "hata_maliyeti_usd": "Hatalı bir soruyu/kartı fark edip düzeltmenin ~10 dk'lık zaman maliyeti",
+    "aylik_platform_usd": "1.000 kullanıcıda Supabase ücretsiz katmanı aşılır varsayımıyla Pro plan; Streamlit Community Cloud ücretsiz",
+    "kurulum": "Bu dönem harcanan geliştirme süresi (~80 saat) × stajyer saat ücreti"
+  }
+}

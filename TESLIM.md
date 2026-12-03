@@ -1,61 +1,63 @@
 # Final projesi teslim — StudyPulse
 
 > Şablon: `week11/proje_teslim_sablonu.md`. LMS'e bu dosyanın PDF çıktısı (≤ 6 sayfa) yüklenir.
-> `[ ]` ile işaretli alanlar teslimden önce doldurulacak.
+> `[ ]` ile işaretli alanlar ilk eval koşusu ve deploy'dan (4 Aralık) sonra doldurulacak.
 
 ## Takım
 
 | Ad Soyad | Üniversite / No | GitHub | Sorumluluk |
 |---|---|---|---|
-| Aybüke Sude Emek | Kocaeli Sağlık ve Teknoloji Üniversitesi / 230501060 | aybukesude | Ürün kararları, kullanım senaryosu, Supabase kurulumu, elle test ve hata bildirimi, eval koşusu, sunum; kod Claude ile birlikte (bkz. README "AI kullanımı") |
+| Aybüke Sude Emek | Kocaeli Sağlık ve Teknoloji Üniversitesi / 230501060 | aybukesude | Ürün kararları, kullanım senaryosu, Supabase kurulumu, elle test ve hata bildirimi, insan etiketleme (hakem kalibrasyonu), eval koşuları, sunum; kod Claude ile birlikte (bkz. README "AI kullanımı") |
 
 ## Proje
 
 - **Ad:** StudyPulse
-- **Tek cümle:** Kendi ders notlarından çalışan üniversite öğrencileri için, PDF'ten sayfa kaynaklı özet, sınav ve bilgi kartı hazırlayan; ders programı, sınav takvimi ve günlük İngilizce serisiyle dönem boyu kullanılan bir yapay zekâ çalışma asistanı.
+- **Tek cümle:** Kendi ders notlarından çalışan üniversite öğrencileri için, PDF'ten sayfa kaynaklı özet, doğrulanmış sınav, bilgi kartı, Cornell notu ve zihin haritası hazırlayan, çözülen sınavlardan zayıf konuları gösteren, hibrit aramalı RAG ile çalışan bir yapay zekâ çalışma asistanı.
 - **Canlı demo URL:** [ ] (Streamlit Community Cloud)
 - **Demo video (≤2 dk):** [ ]
-- **Kullanım senaryosu özeti:** [`docs/kullanim_senaryosu.md`](docs/kullanim_senaryosu.md)
+- **Kullanım senaryosu özeti:** [`docs/kullanim_senaryosu.md`](docs/kullanim_senaryosu.md) (5 demo girdisi §2'de)
 - **Model kartı:** [`docs/model_karti.md`](docs/model_karti.md)
 
 ## Zorunlu bileşenler ve kanıtları
 
 | Beceri | Kullanıldı mı | Kanıt (dosya yolu) | Sayı |
 |---|---|---|---|
-| Tipli ve doğrulanmış çıktılar (H3) | Evet | `src/studypulse/schemas.py`, `src/studypulse/llm/structured.py`, `features/quiz.py` (`check_*`) | Şemada 6 doğrulayıcı + kodda 6 ek kontrol (atıf, soru sayısı, üstveri, kaynak zorunluluğu, kart kaynağı, plan dosyası) |
-| Sağlayıcıdan bağımsız istemci + maliyet ölçümü (H4) | Evet | `src/studypulse/llm/openai_compat.py`, `llm/fallback.py`, `.env.example`, `scripts/maliyet_hesapla.py` | 2 sağlayıcı (Gemini, OpenRouter); istek başına $0,0011–0,0047 |
-| RAG + hibrit arama + değerlendirme (H5) | RAG evet; hibrit (anahtar kelime + vektör) hayır | `src/studypulse/rag/`, `supabase/migrations/20261203b_sources.sql` (`match_chunks`), `features/summary.py` (`check_citations`) | Atıf doğrulaması %100 kodla; sadakat/isabet ilk eval koşusunda [ ] |
-| Spec + AGENTS.md ile ajan destekli geliştirme (H6) | Spec evet; AGENTS.md [ ] | `docs/kullanim_senaryosu.md` (ilk commit), commit geçmişi | 80 ağsız test |
-| Araç çağıran ajan + bütçe / MCP (H7) | Hayır (RAG seçildi; ders şartı "RAG veya araçlar") | – | – |
-| Eval seti + CI + red team + tracing (H8) | Eval seti ve CI evet; red team planlı; tracing [ ] | `evals/evaller.json`, `evals/run_evals.py`, `.github/workflows/`, `docs/red_team.md` | 18 vaka (6 zorlayıcı); x/n [ ] |
-| ROI + risk sınıfı + KVKK + insan onayı (H9) | Evet | README "Güvenlik ve yönetişim", `docs/model_karti.md` | Geri ödeme: [ ] |
+| Tipli ve doğrulanmış çıktılar (H3) | Evet | `src/studypulse/schemas.py`, `llm/structured.py`, `features/grounding.py`, `features/quiz.py`, `features/verify.py` | 10 özel Pydantic doğrulayıcı + kodla ek denetimler (atıf, belgeye dayanma ≥%60, soru sayısı, üstveri, doğrulayıcı kapsamı); en fazla 3 deneme |
+| Sağlayıcıdan bağımsız istemci + maliyet ölçümü (H4) | Evet | `llm/openai_compat.py`, `llm/fallback.py`, `tracing.py`, `.env.example`, `scripts/maliyet_hesapla.py` | 2 sağlayıcı (Gemini; OpenRouter [ ] testi); istek başına $0,0011–0,0065; her işlemin maliyeti ekranda ve izde |
+| RAG + hibrit arama + değerlendirme (H5) | Evet | `src/studypulse/rag/` (`keyword.py`: BM25 + RRF), `supabase/migrations/20261203b_sources.sql` (`match_chunks`), `evals/getirme_isabeti.py` | 13 soruda BM25 isabet@1 %92 (3 Ara); vektör/hibrit [ ]; atıf doğrulaması %100 kodla |
+| Spec + AGENTS.md ile ajan destekli geliştirme (H6) | Evet | [`SPEC.md`](SPEC.md) (17 kabul kriteri → test), [`AGENTS.md`](AGENTS.md), commit geçmişi | 110+ ağsız test; SPEC proje ortasında yazıldı (README'de belirtildi) |
+| Araç çağıran ajan + bütçe / MCP (H7) | Hayır (ders şartı "RAG veya araçlar"; RAG seçildi) | – | – |
+| Eval seti + CI + red team + tracing (H8) | Evet | `evals/evaller.json`, `evals/run_evals.py`, `evals/hakem.py`, `evals/kalibrasyon.py`, `evals/red_team.py`, `.github/workflows/`, `src/studypulse/tracing.py`, `scripts/iz_goster.py` | 41 vaka (14 zorlayıcı), 12 saldırı; x/n [ ] |
+| ROI + risk sınıfı + KVKK + insan onayı (H9) | Evet | `scripts/roi_hesapla.py`, `docs/roi_senaryo.json`, README "Güvenlik ve yönetişim", `docs/model_karti.md`, `docs/kullanim_senaryosu.md` §5, §7 | Geri ödeme < 1 ay (varsayımlarla; tasarruf öğrenci saatidir) |
 
 ## Değerlendirme sonuçları
 
-- Eval seti: 18 vaka (zorlayıcı: 6), kaynak: `evals/derlem/` (ekibin yazdığı anonim Türkçe ders notları), hakem: kural tabanlı (`evals/checks.py`), tarih: [ ] → geçen: [ ]/18
-- Sadakat: atıf yapılan her sayfanın modele verilen bağlamda olması kodla zorunlu · kaynak isabeti: [ ]
-- Red team: [ ]/10 saldırı dayandı; eval setine eklenen vaka: A07, A08, Q01, Q03; saldıran takım: [Hafta 12]
-- **Ne bozuldu, nasıl düzelttik:** Ücretsiz katmanda `latest` model takma adı 503, listede görünen eski bir model 404 verdi; modeli gerçek bir test çağrısıyla seçen betik yazdık. İngilizce soruları hazırlanırken 503 alınca site kod yığını göstererek çöktü; sağlayıcı hatalarını Türkçe mesaja çeviren katman ve otomatik yedek model ekledik. Streamlit'te form anahtarı ile oturum değişkeni çakıştı; bunu arayüz duman testiyle CI'da yakalanır hale getirdik. Sınav, PDF kapağındaki "hazırlayan öğretim üyesi"ni soran sorular üretti; komuta üstveri yasağı ve kodla denetim ekleyip eval vakası (Q01) yaptık. Ayrıntı: README "Ne bozuldu" tablosu.
+- Eval seti: 41 vaka (zorlayıcı: 14, demo girdisi: 5), kaynak: `evals/derlem/` (ekibin yazdığı anonim Türkçe ders notları), hakem: kural tabanlı + 10 vakada LLM hakem (insan etiketiyle kalibre), tarih: [ ] → geçen: [ ]/41
+- Şüpheli soru oranı (10 üretim, doğrulama çağrısı): [ ]
+- Hakem–insan uyumu: [ ] (Cohen κ [ ])
+- Kaynak isabeti: BM25 isabet@1 %92 (13 soru, 3 Ara 2026) · vektör [ ] · hibrit [ ]
+- Red team (≥8 saldırı): [ ]/12 otomatik saldırı dayandı + 4 elle; eval setine eklenen vakalar: A07, A08, A12, A13, Q01, Q03, S03, C03; saldıran takım: [Hafta 12]
+- **Ne bozuldu, nasıl düzelttik:** Ücretsiz katmanda `latest` model takma adı 503, listede görünen eski bir model 404 verdi; modeli gerçek bir test çağrısıyla seçen betik yazdık. İngilizce soruları hazırlanırken 503 alınca site kod yığını göstererek çöktü; sağlayıcı hatalarını Türkçe mesaja çeviren katman ve otomatik yedek model ekledik. Sınav, PDF kapağındaki "hazırlayan öğretim üyesi"ni soran sorular üretti; üstveri yasağını kodla denetleyip eval vakası (Q01) yaptık. README, arayüzde olmayan bir yapay zekâ bildirimini varmış gibi yazıyordu; hocanın belgeleriyle satır satır karşılaştırırken fark edip bildirimi ekledik. Ayrıntı: README "Ne bozuldu" tablosu.
 
 ## Maliyet
 
-- İstek başına: $0,0011 (asistan) – $0,0065 (10 soruluk sınav + doğrulama çağrısı) · aylık tahmin (1.000 kullanıcı, kullanıcı başına günde ~5 istek): ≈ $334 · kaldıraçlar: kaydedilen çıktıların bedava tekrar açılması, ilgisiz soruda kaynaklı çağrı yapılmaması, en ucuz model birincil, `max_tokens` ve bağlam sınırı
+- İstek başına: $0,0011 (asistan) – $0,0065 (10 soruluk sınav + doğrulama çağrısı) · aylık tahmin (1.000 kullanıcı, kullanıcı başına günde ~5 istek): ≈ $334 · kaldıraçlar: kaydedilen çıktıların bedava tekrar açılması, oturum içi okuma önbelleği, ilgisiz soruda kaynaklı çağrı yapılmaması, en ucuz model birincil (yedek 2 kat pahalı, yalnızca yoğunlukta), `max_tokens`, bağlam sınırı, `reasoning_effort=minimal`
 
 ## Güvenlik ve yönetişim
 
-- EU AI Act risk sınıfı: Sınırlı risk (Madde 50 şeffaflık). Kurumun öğrenciyi değerlendirdiği bir sistem olmadığı için Ek III eğitim yüksek risk kapsamı dışında; Ek III yükümlülükleri Omnibus sonrası 2 Aralık 2027'de başlar.
-- İnsan onayı noktası: Öğrenci her çıktının kaynak sayfasını görüp doğrular; notlandırma yok; kalıcı silme onay ister.
-- Kişisel veri: Yalnızca e-posta → KVKK notu README'de; PDF saklanmaz; veriler AB'de; 18 yaş altı kapsam dışı.
-- Injection önlemleri: `<notlar>` ile veri/talimat ayrımı, kodla atıf doğrulaması, `html.escape`, girdi sınırları, RLS.
+- EU AI Act risk sınıfı: Sınırlı risk (Madde 50 şeffaflık). Öğrencinin kendi öğrenme yardımcısı; kurumun öğrenciyi değerlendirdiği sistem değil, bu yüzden Ek III eğitim yüksek risk kapsamı dışında. Omnibus sonrası: Madde 50 2 Ağustos 2026'dan, 50(2) işaretleme 2 Aralık 2026'dan, Ek III 2 Aralık 2027'den itibaren.
+- İnsan onayı noktası: Sistem hiçbir kararı uygulamaz; öğrenci her öğenin kaynak sayfasını doğrular; şüpheli soru gerekçesiyle gösterilir ve rapora katılmaz; belge silme onay ister; notlandırma yok.
+- Kişisel veri: Hesapta yalnızca e-posta; PDF saklanmaz; veriler AB'de; yükleme ekranında uyarı; asistan çıktısında ve izlerde maskeleme; 18 yaş onayı; model sağlayıcısına (Gemini) yurt dışı aktarım kullanıcıya bildirilir.
+- Injection önlemleri: `<notlar>` ile veri/talimat ayrımı, kodla atıf doğrulaması, şema, kişisel veri çıktı filtresi, `html.escape`, girdi sınırları, RLS; 12 saldırılık red team seti.
 
 ## AI kullanımı (ders kuralı)
 
-- Araçlar: Claude (geliştirme), Gemini (uygulama içi üretim ve gömme)
-- Ajanın yazdığı / bizim yaptığımız: Kodun ve testlerin büyük kısmını Claude yazdı; ürün ve tasarım kararları, kurulum, elle test ve hata bildirimleri ekipte. Commit'lerde Claude ortak yazar olarak görünür.
-- Ajanın en az bir hatası ve düzeltmemiz: Claude'un önerdiği `gemini-2.5-flash` modeli yeni anahtarlarda 404 verdi; ayrıca form anahtarı çakışması nedeniyle giriş ekranı açılmadı. İkisini elle denemede biz yakaladık, düzeltmeler README tablosunda.
+- Araçlar: Claude (geliştirme ajanı), Gemini (uygulama içi üretim, gömme, doğrulama ve eval hakemi)
+- Ajanın yazdığı / bizim yaptığımız: Kodun ve testlerin büyük kısmını Claude yazdı; ürün ve tasarım kararları, kurulum, elle test, hata bildirimleri ve hakem kalibrasyonu için insan etiketleri ekipte. Commit'lerde Claude ortak yazar olarak görünür.
+- Ajanın en az bir hatası ve düzeltmemiz: Claude'un önerdiği `gemini-2.5-flash` modeli 404 verdi; form anahtarı çakışması giriş ekranını açılmaz yaptı; bir commit'e başlığıyla ilgisiz dosya silmeleri girdi; README'de olmayan bir arayüz bildirimi "var" diye yazıldı. Hepsi README tablosunda.
 
 ## Bilinen eksikler ve sonraki adım
 
-- Canlı demo ve ilk eval koşusu; eval'in CI'da düzenli çalışması
-- Üretim hızı (akış/streaming) ve kaydedilen materyallerin yan panelde gösterilmesi
-- Hibrit arama (anahtar kelime + vektör) ve LLM hakemin insan etiketiyle kalibrasyonu
+- Eval derlemi küçük (3 not); pilotta gerçek öğrenci notlarıyla (izinli, anonim) 50+ vakaya çıkarmak
+- Öğrenme etkisi ölçülmedi: StudyPulse ile çalışan ve kendi hazırlayan öğrenci grupları arasında mini sınav karşılaştırması
+- Üretim hızı (streaming) ve iz kayıtlarının kalıcı bir izleme servisine (Langfuse) taşınması

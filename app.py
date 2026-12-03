@@ -66,6 +66,8 @@ ss = st.session_state
 MODEL_ERRORS = (StructuredOutputError, NotEnoughContextError, ValueError, ProviderError)
 MONTHS = ("Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos",
           "Eylül", "Ekim", "Kasım", "Aralık")
+AI_NOTICE = ("StudyPulse bir yapay zekâ asistanıdır (Google Gemini). Ürettiği içerik hatalı olabilir; "
+             "kaynak sayfayla karşılaştır. Notlandırma ya da resmî değerlendirme için kullanılmaz.")
 HOURS = range(8, 20)  # haftalık tabloda 08:00–19:00 satırları
 TABLE_DAYS = 6  # Pazartesi–Cumartesi
 
@@ -153,13 +155,17 @@ def landing() -> None:
             with st.form("login_form"):
                 email = st.text_input("E-posta")
                 password = st.text_input("Şifre (en az 8 karakter)", type="password")
+                adult = mode == "Giriş yap" or st.checkbox("18 yaşından büyüğüm (StudyPulse 18 yaş altına açık değildir)")
                 if st.form_submit_button(mode, type="primary"):
                     try:
+                        if not adult:
+                            raise AuthError("Hesap oluşturmak için 18 yaşından büyük olmalısın.")
                         (auth.sign_in if mode == "Giriş yap" else auth.sign_up)(email, password)
                         st.rerun()
                     except AuthError as err:
                         st.error(str(err))
             st.caption("Yalnızca e-posta adresin saklanır. PDF dosyaların saklanmaz.")
+        st.caption(AI_NOTICE)
         if st.button("Girişsiz dene", width="stretch"):
             ss.guest = True
             st.rerun()
@@ -196,7 +202,8 @@ with st.sidebar:
                 go("work", doc_key=f"{library_id}/{first}" if first else ss.get("doc_key"))
             except ProviderError as err:
                 st.warning(str(err))
-        st.caption("PDF'in kendisi saklanmaz; metin parçaları ve arama vektörleri saklanır.")
+        st.caption("PDF'in kendisi saklanmaz; metin parçaları ve arama vektörleri saklanır. "
+                   "Kişisel veri (TC kimlik no, telefon, başkalarının bilgileri) içeren dosya yükleme.")
     with text_col, st.popover("+ Metin ekle"):
         with st.form("add_text", clear_on_submit=True):
             title = st.text_input("Başlık", max_chars=60, placeholder="ör. Hafta 5 notlarım")
@@ -240,6 +247,7 @@ with st.sidebar:
             go("english")
 
     st.divider()
+    st.caption(AI_NOTICE)
     if auth and auth.user:
         st.caption(auth.user.email)
         if st.button("Çıkış yap"):
@@ -408,7 +416,7 @@ def page_work() -> None:
     if "output" in ss:
         show_output()
         if ss.get("output_trace"):
-            st.caption(f"Bu çıktı: {ss.output_trace}")
+            st.caption(f"Yapay zekâ ile üretildi · {ss.output_trace}")
 
 
 # --- Asistan --------------------------------------------------------------------------

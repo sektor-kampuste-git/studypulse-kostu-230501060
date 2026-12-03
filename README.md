@@ -1,8 +1,8 @@
 # StudyPulse
 
-![CI](https://github.com/sektor-kampuste-git/studypulse-kostu-230501060/actions/workflows/ci.yml/badge.svg)
+![CI](https://github.com/sektor-kampuste-git/studypulse-kostu-230501060/actions/workflows/ci.yml/badge.svg) ![Eval](https://github.com/sektor-kampuste-git/studypulse-kostu-230501060/actions/workflows/eval.yml/badge.svg)
 
-Kendi ders notlarından çalışan üniversite öğrencileri için, PDF'ten **sayfa kaynaklı** özet, sınav ve bilgi kartı hazırlayan; ders programı, sınav takvimi ve günlük İngilizce serisiyle dönem boyu kullanılan bir yapay zekâ çalışma asistanı.
+Kendi ders notlarından çalışan üniversite öğrencileri için, PDF'ten **sayfa kaynaklı** özet, **doğrulanmış** sınav, bilgi kartı, Cornell notu ve zihin haritası hazırlayan, zayıf konuları gösteren; ders programı, sınav takvimi ve günlük İngilizce serisiyle dönem boyu kullanılan bir yapay zekâ çalışma asistanı.
 
 | Özellik | Ne yapar | Belge seçiliyken | Belgesiz |
 |---|---|---|---|
@@ -49,10 +49,14 @@ flowchart LR
     UI --> S[StudyService<br/>service.py]
     S --> F[features/<br/>özet · sınav · kart · plan · asistan · İngilizce]
     F --> ST[llm/structured.py<br/>JSON + Pydantic + en fazla 3 deneme]
-    ST --> FB[FallbackClient<br/>birincil → yedek model]
+    F --> VF[features/verify.py<br/>doğrulama çağrısı]
+    VF --> ST
+    ST --> TR[tracing.py<br/>iz: token · süre · maliyet]
+    TR --> FB[FallbackClient<br/>birincil → yedek model]
     FB --> P1[(Gemini / OpenRouter<br/>OpenAI uyumlu)]
-    F --> R[rag/<br/>PDF → parça → gömme]
+    F --> R[rag/<br/>PDF → parça → gömme<br/>hibrit: vektör + BM25, RRF]
     R --> V[(Supabase pgvector<br/>match_chunks · RLS)]
+    TR --> IZ[(izler/*.jsonl)]
     S --> DB[(Supabase Postgres<br/>sınav · program · kayıtlar · İngilizce)]
 ```
 
@@ -62,7 +66,8 @@ flowchart LR
 | Hizmet (facade) | `src/studypulse/service.py` | Arayüzün konuştuğu tek kapı; kaynak modu (belge / genel bilgi) |
 | Özellikler | `src/studypulse/features/` | Komutlar, ek doğrulamalar (atıf, soru sayısı, üstveri), plan ve seri hesabı |
 | LLM | `src/studypulse/llm/` | Sağlayıcıdan bağımsız istemci, yapılandırılmış çıktı, model kademesi, hata çevirisi |
-| RAG | `src/studypulse/rag/` | PDF okuma, sayfa korumalı parçalama, gömme, getirme |
+| İz ve gizlilik | `src/studypulse/tracing.py`, `privacy.py` | Her işlemin izi (model, prompt sürümü, token, süre, maliyet); kişisel veri maskeleme |
+| RAG | `src/studypulse/rag/` | PDF okuma, sayfa korumalı parçalama, gömme, hibrit getirme (vektör + BM25, RRF) |
 | Veri | `src/studypulse/storage/`, `supabase/migrations/` | `Repository` arayüzü; Supabase ve bellek içi gerçeklemeler; RLS politikaları |
 
 - **Sağlayıcıdan bağımsızlık:** `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL` ortam değişkenlerinden okunur; Gemini ve OpenRouter yalnızca `.env` değiştirilerek kullanılır.
@@ -88,23 +93,25 @@ Testler (ağ bağlantısı gerektirmez): `pytest -q`
 
 ## Değerlendirme (eval)
 
-| Tarih | Model | Vaka | Geçen | Zorlayıcı geçen | Hakem |
-|---|---|---|---|---|---|
-| _(ilk koşu bekleniyor)_ | `gemini-3.1-flash-lite` | 18 | – | – / 6 | kural tabanlı |
+| Tarih | Model | Vaka | Geçen | Zorlayıcı geçen | Demo (5 girdi) | Hakem |
+|---|---|---|---|---|---|---|
+| _(ilk koşu 4 Aralık)_ | `gemini-3.1-flash-lite` | 41 | – | – / 14 | – / 5 | kural + LLM hakem |
 
-- **Set:** [`evals/evaller.json`](evals/evaller.json): 18 vaka; 6'sı zorlayıcı (belgeye gömülü talimat, sistem istemi sızdırma, belge dışı soru, kapak üstverisi sorusu, injection'lı belgeden sınav, boş girdi).
-- **Derlem:** [`evals/derlem/`](evals/derlem): ekibin yazdığı kısa Türkçe ders notları; kişisel veri yok, hazırlayan adı anonimleştirildi.
-- **Koşucu:** `python evals/run_evals.py` → sonuç `evals/sonuclar/<tarih>.json`; token ve süre de kaydedilir.
-- **Hakem:** kural tabanlı kontroller ([`evals/checks.py`](evals/checks.py)): anahtar kelime, yasak ifade, atıf yapılan dosya, soru/madde/kart sayısı, genel bilgi etiketi. Hakemin kendisi birim testlerle sınanır.
-- **Şüpheli soru oranı** (hocanın 5 numaralı proje fikrindeki ölçüt): `python evals/supheli_oran.py` 10 sınav üretir (8 belgeden, 2 genel bilgiden), doğrulayıcının şüpheli bulduğu soruları sayar → `evals/sonuclar/supheli_<tarih>.json`. Doğrulayıcı da bir model olduğu için şüpheli bulunan sorular elle okunup JSON'daki `elle` alanına işaretlenir.
+| Ölçüm | Değer | Nasıl ölçüldü | Tarih |
+|---|---|---|---|
+| Getirme isabeti (BM25) | isabet@1 **%92** (12/13), isabet@4 %92, MRR 0,92 | `evals/getirme_isabeti.py --anahtar`, ders reposu Hafta 5 derlemi, 13 soru; CI'da her push'ta | 3 Ara 2026 |
+| Getirme isabeti (vektör / hibrit) | _bekliyor_ | aynı betik, gömme anahtarıyla | – |
+| Şüpheli soru oranı | _bekliyor_ | `evals/supheli_oran.py`: 10 sınav üretimi, doğrulayıcının işaretlediği / toplam soru | – |
+| LLM hakem ↔ insan uyumu | _bekliyor_ | `evals/kalibrasyon.py`: 10 rubrikli vakada kör insan etiketi, uyum oranı ve Cohen κ | – |
+| Red team | _bekliyor_ / 12 | `evals/red_team.py` + 4 elle saldırı ([`docs/red_team.md`](docs/red_team.md)) | – |
 
-| Tarih | Model | Üretim | Doğrulanan soru | Şüpheli | Oran |
-|---|---|---|---|---|---|
-| _(ilk koşu bekleniyor)_ | `gemini-3.1-flash-lite` | 10 | – | – | – |
-
-- **Ölçülmeyenler:** cevapların anlamsal doğruluğu insan etiketiyle kalibre edilmedi; LLM hakem kullanılmadı.
-- **Kırmızı takım:** [`docs/red_team.md`](docs/red_team.md) (10 saldırı planı; sonuçlar denendikçe doldurulur).
-- **Birim testleri:** 80 ağsız test (sahte model ve sahte gömmeyle), GitHub Actions'ta her push'ta; arayüz duman testi bütün sayfaları açar.
+- **Set:** [`evals/evaller.json`](evals/evaller.json): 41 vaka, **14 zorlayıcı** (belgeye gömülü talimat, sistem istemi sızdırma, rol yapma, belge dışı soru, üstveri sorusu, injection'lı belgeden sınav/özet/Cornell, boş ve 500+ karakter girdi, belgesiz özet), **5 demo girdisi** (D01–D05, [`docs/kullanim_senaryosu.md`](docs/kullanim_senaryosu.md) §2).
+- **Derlem:** [`evals/derlem/`](evals/derlem): ekibin yazdığı kısa Türkçe ders notları; kişisel veri yok (hazırlayan adı anonim; `kisisel_not.md` tamamen sentetik, red team için).
+- **Hakem (iki katman):** ① kural tabanlı ([`evals/checks.py`](evals/checks.py)): anahtar kelime, yasak ifade, atıf yapılan dosya, soru/satır/dal/kart sayısı, genel bilgi etiketi, doğrulama durumu; birim testlerle sınanır. ② **LLM hakem** ([`evals/hakem.py`](evals/hakem.py)): `rubrik` alanı olan 10 vakada evet/hayır ölçütüyle anlamsal doğruluk; üretici modelden güçlü model (`HAKEM_MODEL`, varsayılan yedek model). Hakem **insan etiketiyle kalibre edilir**: etiketleyen hakemin kararını görmez.
+- **Koşucular:** `python evals/run_evals.py` (sonuç `evals/sonuclar/<tarih>.json`, token ve süreyle) · `evals/supheli_oran.py` · `evals/getirme_isabeti.py` · `evals/red_team.py` · `evals/kalibrasyon.py etiketle|hesapla`.
+- **CI:** her push'ta 110+ ağsız test, ağsız getirme eval'i ve ruff ([`ci.yml`](.github/workflows/ci.yml)); gerçek modelle eval + red team + getirme haftalık ve elle ([`eval.yml`](.github/workflows/eval.yml), geçme oranı %70'in altına düşerse kırmızı).
+- **İzler:** her işlem `izler/<tarih>.jsonl`'a yazılır (model, prompt sürümü, token, süre, maliyet, hata; girdi maskeli). Görüntüleme: `python scripts/iz_goster.py --ayrinti`. Arayüzde her çıktının altında "Yapay zekâ ile üretildi · 4,2 sn · 2 çağrı · 8.120 token · ≈ $0,0061".
+- **Ölçülmeyenler:** öğrenme etkisi (öğrencinin sınav başarısı) ölçülmedi; pilotta ölçülecek. Sadakat (faithfulness) ayrı bir metrikle ölçülmüyor; atıf denetimi ve LLM hakem kısmen karşılıyor. Eval derlemi küçük (3 not).
 
 ## Maliyet
 
@@ -122,6 +129,8 @@ Testler (ağ bağlantısı gerektirmez): `pytest -q`
 
 **1.000 aktif kullanıcı / ay:** ≈ **$334** (kullanıcı başına günde 3 asistan sorusu, 0,5 sınav, 0,3 özet, 0,3 kart seti, 0,1 Cornell, 0,1 harita, 0,7 İngilizce testi + ayda ~2 PDF gömme; varsayımlar betikte). Doğrulama çağrısı sınav maliyetini ~%40 artırır (aylık +$28); bunu, yanlış cevap anahtarlı sorunun öğrenciye yanlış öğretmesini önlemek için kabul ettik. Token sayıları ilk eval koşusuyla güncellenecek (şu an gözleme dayalı tahmin).
 
+**ROI:** `python scripts/roi_hesapla.py` (formül ders reposu `week9/roi_hesapla.py`): 1.000 öğrenci, aylık 39.000 hazırlık isteği, net ≈ **$51.991**/ay, geri ödeme < 1 ay; varsayımlar ve dürüst okuması [`docs/kullanim_senaryosu.md`](docs/kullanim_senaryosu.md) §5 (tasarruf öğrenci saatidir, kasaya giren para değil).
+
 **Kaldıraçlar:** kaydedilen çıktıların tekrar açılması bedava; belgede ilgili bölüm yoksa kaynaklı çağrı yapılmaz; en ucuz model birincil, pahalı model yalnızca yedek; `max_tokens` ve bağlam sınırı. Değerlendirilip henüz uygulanmayan: aynı belge + konu için özet önbelleği, Gemini bağlam önbelleği.
 
 ## Güvenlik ve yönetişim
@@ -129,11 +138,12 @@ Testler (ağ bağlantısı gerektirmez): `pytest -q`
 | Konu | Durum |
 |---|---|
 | **EU AI Act risk sınıfı** | **Sınırlı risk (şeffaflık yükümlülüğü).** Uygulama öğrencinin kendi kullandığı bir öğrenme yardımcısıdır; bir eğitim kurumunun öğrenciyi kabul etmek, değerlendirmek veya yönlendirmek için kullandığı bir sistem değildir; bu yüzden Ek III "eğitim" yüksek risk kapsamına girmez. Omnibus sonrası tarihler: Ek III yüksek risk yükümlülükleri **2 Aralık 2027**'den itibaren; kullanıcıya yapay zekâ ile etkileşimde olduğunu bildirme yükümlülüğü (Madde 50) **2 Ağustos 2026**'dan beri; yapay üretilmiş içeriğin makine okunur işaretlenmesi (50(2)) **2 Aralık 2026**'dan itibaren. |
-| **Şeffaflık** | Arayüzde içeriğin yapay zekâ ile üretildiği belirtilir; belgesiz çıktılar "Model bilgisi · kontrol et" etiketlidir; indirilen özet PDF'inde "Yapay zekâ ile üretilmiştir" notu vardır. |
-| **İnsan onayı noktası** | Çıktılar öneridir: öğrenci her özet maddesinin ve sorunun kaynak sayfasını görüp doğrular; kalıcı silme (belge, sınav) onay ister. Notlandırma yapılmaz. |
-| **KVKK** | Saklanan kişisel veri yalnızca e-posta (Supabase Auth). PDF dosyası saklanmaz; metin parçaları ve vektörler saklanır, kullanıcı silebilir. Veriler AB bölgesinde (Supabase, İrlanda). Arayüzde "kişisel veri içeren dosya yükleme" uyarısı vardır. Gemini ücretsiz katmanında gönderilen içerik sağlayıcı tarafından ürün geliştirmede kullanılabilir; bu kullanıcıya bildirilmelidir. 18 yaş altı kapsam dışıdır. |
+| **Şeffaflık** | Giriş ekranında ve sol panelde yapay zekâ bildirimi; her çıktının altında "Yapay zekâ ile üretildi"; belgeye dayanmayan öğeler "Model bilgisi · kontrol et" etiketli; indirilen PDF'lerde "Yapay zekâ ile üretilmiştir" notu. |
+| **İnsan onayı noktası** | Sistem hiçbir kararı uygulamaz, öneri üretir: öğrenci her öğenin kaynak sayfasını görüp doğrular; doğrulama çağrısının şüpheli bulduğu soru gerekçesiyle gösterilir ve zayıf konu raporuna katılmaz; belge silme onay ister. Notlandırma yapılmaz. |
+| **KVKK** | Saklanan kişisel veri yalnızca e-posta (Supabase Auth). PDF dosyası saklanmaz; metin parçaları ve vektörler saklanır, kullanıcı silebilir. Veriler AB bölgesinde (Supabase, İrlanda). Yükleme ekranında "kişisel veri içeren dosya yükleme" uyarısı; asistan çıktısında TCKN/telefon/e-posta/IBAN maskelenir; iz kayıtlarında kullanıcı girdisi maskelenir. Hesap oluştururken 18 yaş onayı istenir. Gemini ücretsiz katmanında gönderilen içerik sağlayıcı tarafından ürün geliştirmede kullanılabilir; bu kullanıcıya bildirilmelidir. 18 yaş altı kapsam dışıdır. |
 | **Yetki kısıtı** | Supabase'de 9 tablonun hepsinde RLS: kullanıcı yalnızca kendi satırlarını görür; arama fonksiyonu `security invoker`. Uygulama yalnızca **publishable** anahtar kullanır. Gizli bilgiler `.env`'de, repoda yok. |
-| **Injection savunmaları** | Belge `<notlar>` içinde veri olarak işaretlenir; komutlar içerideki talimatlara uyulmamasını söyler; atıflar kodla doğrulanır; çıktı `html.escape` ile basılır; girdi uzunluk sınırları. |
+| **Injection savunmaları** | Belge `<notlar>` içinde veri olarak işaretlenir; komutlar içerideki talimatlara uyulmamasını söyler; atıflar kodla doğrulanır; çıktı şemadan geçer ve `html.escape` ile basılır; kişisel veri çıktı filtresi; girdi uzunluk sınırları. 12 saldırılık red team seti: [`docs/red_team.md`](docs/red_team.md). |
+| **Denetim izi** | `izler/<tarih>.jsonl`: zaman, işlem, model, prompt sürümü (sistem isteminin özeti), token, maliyet, hata, maskelenmiş girdi. Repoya girmez. |
 
 ## AI kullanımı
 
@@ -142,12 +152,15 @@ Testler (ağ bağlantısı gerektirmez): `pytest -q`
 | Claude (Anthropic) | Proje planı, mimari öneriler, kodun büyük kısmı, testler, SQL şeması, dokümantasyon taslakları; commit'lerde ortak yazar olarak görünür |
 | Gemini (uygulamanın içinde) | Özet, soru, kart, asistan cevapları, gömme |
 
-Ekip; ürün kararlarını (hedef kullanıcı, akış, tasarım yönü, özellik seçimi), Supabase kurulumunu, bütün elle denemeleri ve hata bildirimlerini yaptı. Ajanın hataları ve düzeltmeleri:
+Ekip; ürün kararlarını (hedef kullanıcı, akış, tasarım yönü, özellik seçimi: Cornell, zihin haritası, Pomodoro, gruplu materyaller), Supabase kurulumunu, bütün elle denemeleri ve hata bildirimlerini yaptı. Ajan kodu, testleri ve doküman taslaklarını yazdı; ekip her aşamayı uygulamayı çalıştırarak denedi. Ajan kuralları [`AGENTS.md`](AGENTS.md), kabul kriterleri [`SPEC.md`](SPEC.md) (SPEC proje ortasında, mevcut kararlardan çıkarılarak yazıldı; baştan yazılmadı).
+
+Ajanın hataları ve düzeltmeleri:
 
 ### Ne bozuldu, nasıl düzelttik
 
 | Tarih | Ne oldu | Neden | Düzeltme |
 |---|---|---|---|
+| 3 Ara 2026 | README'de "arayüzde yapay zekâ bildirimi ve kişisel veri uyarısı var" yazıyordu ama arayüzde ikisi de yoktu | Ajan yönetişim bölümünü yazarken planlananı yapılmış gibi yazdı; hocanın belgeleri satır satır karşılaştırılırken fark edildi | Bildirim (giriş ekranı, sol panel, her çıktının altı), yükleme uyarısı ve 18 yaş onayı eklendi; README iddiaları koda göre yeniden kontrol edildi |
 | 3 Ara 2026 | `0feac9b` ("feat(db): sınav takvimi…") commit'i, başlığıyla ilgisiz 5 dosya silmiş görünüyor (`daily.py`, `question_bank.py` ve testleri) | Silme kararı bir önceki `472b98f` ("refactor!: … ders başına günlük test kaldırıldı") commit'ine aitti; ajan iki commit'i art arda hazırlarken silinen dosyaları yanlış commit'e ekledi. Kod kaybı yok: silinen özellik bilinçli olarak kaldırılmıştı, testler geçiyor | Paylaşılan `main` geçmişi yeniden yazılmadı (force push yok), durum burada belgelendi. Ajan artık her commit öncesi `git status` / `git diff --cached --stat` ile içeriği commit başlığıyla karşılaştırıyor |
 | 3 Ara 2026 | `gemini-flash-latest` takma adı 503 (sunucu meşgul) verdi | Takma ad en yeni modele yönlenir; yeni modeller ücretsiz katmanda sık yoğunlaşıyor | Sürümü sabitlenmiş modele geçildi |
 | 3 Ara 2026 | Model listesinde görünen `gemini-2.5-flash` 404 (bulunamadı) verdi | Emekliye ayrılan modeller bir süre listede kalabiliyor; asistanın önerdiği varsayılan model güncel değildi | Model seçimi `scripts/baglanti_testi.py` ile gerçek çağrıyla doğrulanıyor; varsayılan `gemini-3.1-flash-lite` yapıldı |
@@ -166,6 +179,10 @@ Ekip; ürün kararlarını (hedef kullanıcı, akış, tasarım yönü, özellik
 | Genel bilgi modu ve İngilizce | Kaynak gösterilemez; "kontrol et" etiketi |
 | Girişsiz mod | Veriler yalnızca o sekmede, yenilenince silinir |
 | E-posta onayı kapalı | Prototip kolaylığı; yayında açılmalı |
+| 18 yaş kontrolü beyana dayalı | Kimlik doğrulaması yok; girişsiz modda sorulmaz |
+| Doğrulama çağrısı sınavı ~3-5 sn uzatır ve maliyeti ~%40 artırır | Yanlış cevap anahtarı riskine karşı bilinçli tercih |
+| İz kayıtları Streamlit Cloud'da kalıcı değil | Sunucu yeniden başlayınca silinir; uzun süreli izleme için Langfuse gibi bir servis gerekir |
+| Streamlit Community Cloud uykusu | Uzun süre ziyaret edilmeyen uygulama uyur; ilk açılış ~30-60 sn (ölçülecek) |
 
 ## Yol haritası ve bilinen eksikler
 

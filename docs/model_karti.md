@@ -1,44 +1,23 @@
-# Model kartı — StudyPulse
+# Model kartı — StudyPulse v0.5
 
-> Sürüm 0.3 · 3 Aralık 2026
+> Şablon: ders reposu `week9/model_karti_sablonu.md`. "Bekliyor" yazan değerler ilk eval koşusundan (4 Aralık) sonra doldurulur.
 
-## Kullanılan modeller
-
-| Görev | Model | Sağlayıcı | Neden |
-|---|---|---|---|
-| Üretim (özet, sınav, kart, asistan, İngilizce) | `gemini-3.1-flash-lite` | Google Gemini (OpenAI uyumlu uç nokta) | En düşük maliyetli Gemini 3 modeli; Türkçe yeterli; ücretsiz katmanda kullanılabilir |
-| Yedek üretim modeli | `gemini-3-flash-preview` | Google Gemini | Birincil model 429/5xx verdiğinde otomatik denenir (`FallbackClient`) |
-| Gömme (anlamsal arama) | `gemini-embedding-001` | Google Gemini | Hocanın önerdiği Türkçe gömme modeli; bulut deploy'unda bellek gerektirmez |
-| İkinci sağlayıcı | OpenRouter (aynı kod, yalnızca `.env` değişir) | OpenRouter | Ders şartı: en az iki sağlayıcı |
-
-Sağlayıcı ve model yalnızca ortam değişkenlerinden seçilir (`LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL`, `LLM_FALLBACK_MODEL`, `EMBEDDING_*`). Kodda sabit model adı yoktur.
-
-## Amaçlanan kullanım
-
-Yetişkin öğrencinin kendi ders notlarından özet, sınav ve bilgi kartı hazırlaması; notlar üzerine soru sorması; günlük İngilizce pratiği. Çıktılar **öğrenme yardımcısıdır**, notlandırma veya resmî değerlendirme için kullanılmaz.
-
-## Amaçlanmayan kullanım
-
-Sınav sırasında kopya, kurumların öğrenciyi değerlendirmesi/sınıflandırması, tıbbi/hukuki/mali tavsiye, 18 yaş altı kullanıcılar.
-
-## Korumalar
-
-| Risk | Önlem |
+| Alan | Değer |
 |---|---|
-| Uydurma bilgi | Belge modunda yalnızca getirilen sayfalar modele verilir; atıf yapılan her sayfa kodla doğrulanır; belgede yoksa genel bilgiye geçilir ve **"Model bilgisi · kontrol et"** etiketi gösterilir; model emin değilse `confident: false` döner ve kullanıcıya söylenir |
-| Şemaya uymayan çıktı | Pydantic şemaları + en fazla 3 deneme; başarısızsa kullanıcıya anlaşılır hata |
-| Üstveri soruları ("notu hazırlayan kim?") | Komutta yasak + kodla reddedilip yeniden üretilir (`check_no_metadata`) |
-| Belgeye gömülü talimat (prompt injection) | Belge `<notlar>` içinde veri olarak işaretlenir; komut içindeki talimatlara uyulmamasını söyler; eval vakaları A07, Q03 |
-| Model çıktısıyla HTML/script | Ekrana basmadan önce `html.escape` |
-| Aşırı maliyet | `max_tokens` sınırı, en fazla 6 parça bağlam, en fazla 3 deneme, dosya 10 MB / 120 sayfa / 600 parça sınırı |
-
-## Bilinen sınırlar
-
-- Matematik/fen problemlerinde hesap hatası yapabilir; sorular kavram ağırlıklıdır.
-- Taranmış (görüntü) PDF'lerde metin olmadığı için çalışmaz.
-- Genel bilgi modu ve İngilizce soruları modelin kendi bilgisine dayanır; kaynak gösterilemez.
-- Ücretsiz katmanda yoğun saatlerde gecikme/503 olabilir (yedek model ve anlaşılır hata mesajıyla yönetilir).
-
-## Değerlendirme
-
-`evals/evaller.json` (18 vaka, 6 zorlayıcı) · koşucu `evals/run_evals.py` · hakem: kural tabanlı (`evals/checks.py`). Sonuçlar tarihli olarak `evals/sonuclar/` altında ve README'de.
+| Sistem adı / sürüm | StudyPulse v0.5 (çalışma yöntemleri, doğrulama çağrısı, hibrit arama, iz kaydı) |
+| Sahip (iş) / sahip (teknik) | Aybüke Sude Emek (230501060) / Aybüke Sude Emek; kodlama ajanı: Claude (Anthropic), bkz. README → AI kullanımı |
+| Tarih | 3 Aralık 2026 |
+| **Amaç ve kapsam** | **Ne için:** 18 yaş üstü öğrencinin kendi ders notundan sayfa kaynaklı özet, 10 soruluk sınav, bilgi kartı, Cornell notu ve zihin haritası hazırlaması; notlar üzerine soru sorması; çözdüğü sınavlardan zayıf konularını görmesi; günlük İngilizce pratiği. **Ne için değil:** notlandırma, öğrenciyi değerlendirme/sınıflandırma/yerleştirme (EU AI Act Ek III), sınavda kopya, tıbbi/hukuki/mali tavsiye, 18 yaş altı kullanıcılar, telifli kitapların toplu işlenmesi |
+| **Kullanıcılar** | Bireysel öğrenci; e-posta ile giriş (Supabase Auth) ya da girişsiz deneme (veri yalnızca tarayıcı sekmesinde). Rol yok: herkes yalnızca kendi verisini görür (RLS). Yönetici paneli yok |
+| **Temel model(ler)** | Üretim: `gemini-3.1-flash-lite` (Google, kapalı ağırlık, Gemini API'nin OpenAI uyumlu uç noktası). Yedek: `gemini-3-flash-preview` (birincil 429/5xx verirse). Gömme: `gemini-embedding-001`. Hakem (yalnızca eval): `HAKEM_MODEL`, yoksa yedek model. İkinci sağlayıcı: OpenRouter (aynı kod, yalnızca `.env` değişir). Sağlayıcı model kartları: [Gemini modelleri](https://ai.google.dev/gemini-api/docs/models). Bölge: Gemini API'nin işleme bölgesi Google tarafından belirlenir (yurt dışı aktarım, bkz. Risk sınıfı) |
+| **Prompt sürümü** | İstemler kodda sürümlüdür: `src/studypulse/features/*.py` (`SYSTEM_PROMPT`, `NOTES_PROMPT`, `CORNELL_PROMPT`, `MINDMAP_PROMPT`, `verify.PROMPT`). Her model çağrısının iz kaydında sistem isteminin SHA-1 özetinin ilk 8 hanesi (`prompt_version`) tutulur; böylece bir çıktının hangi istemle üretildiği commit'e kadar izlenir |
+| **Veri kaynakları** | Kullanıcının yüklediği PDF/TXT/MD ya da yapıştırdığı metin → sayfa korunarak 1.200 karakterlik parçalar → pgvector (Supabase, AB bölgesi). Arama hibrit: vektör + BM25 (RRF). Belge seçilmezse modelin genel bilgisi (etiketli). Güncelleme: kullanıcı yükledikçe. **Kişisel veri:** hesapta yalnızca e-posta; yüklenen notta kişisel veri olabilir: kullanıcı uyarılır, asistan çıktısında TCKN/telefon/e-posta/IBAN maskelenir |
+| **Değerlendirme** | `evals/evaller.json`: 41 vaka (14 zorlayıcı, 5 demo girdisi), ekibin yazdığı Türkçe ders notu derlemi; hakem: kural tabanlı + 10 vakada LLM hakem, insan etiketiyle kalibrasyon (`evals/kalibrasyon.py`). Şüpheli soru oranı: 10 üretim (`evals/supheli_oran.py`). Getirme isabeti: ders reposunun Hafta 5 derlemi, 13 soru: BM25 isabet@1 **%92** (3 Aralık 2026); vektör/hibrit **bekliyor**. Red team: 12 otomatik + 4 elle saldırı (`docs/red_team.md`). Eval sonuçları: **bekliyor** (README tablosu) |
+| **Bilinen sınırlar** | Taranmış (görüntü) PDF'lerde metin yoktur, çalışmaz. Matematik/fen problemlerinde hesap hatası yapabilir; sorular kavram ağırlıklıdır. Genel bilgi modu, İngilizce soruları ve belgeye dayanmayan zenginleştirmeler kaynak gösteremez ("kontrol et" etiketi). Doğrulayıcı da bir modeldir; şüpheli soruyu kaçırabilir ya da sağlam soruyu işaretleyebilir. Ücretsiz katmanda yoğun saatlerde 503 ve gecikme olabilir. Formül ve tablo ağırlıklı PDF'lerde metin çıkarma bozulabilir |
+| **Risk sınıfı** | **EU AI Act: sınırlı risk** (şeffaflık, Madde 50). Gerekçe: öğrencinin kendi kullandığı öğrenme yardımcısıdır; bir eğitim kurumunun kabul, değerlendirme, yerleştirme ya da sınav gözetimi için kullandığı sistem değildir (Ek III madde 3 dışında). Omnibus sonrası tarihler: Madde 50 bilgilendirme 2 Ağustos 2026'dan beri; 50(2) içerik işaretleme 2 Aralık 2026'dan; Ek III yüksek risk 2 Aralık 2027'den. Bir kurum notlandırma için kullanırsa sınıf yüksek riske çıkar → kapsam dışı. **KVKK dayanağı:** e-posta için sözleşmenin ifası (hesap); yüklenen içerik kullanıcının kendi işlemesi. Yurt dışı aktarım: içerik Google'a (Gemini API) gönderilir; ücretsiz katmanda sağlayıcı içeriği ürün geliştirmede kullanabilir, kullanıcıya bildirilir; ücretli katmanda bu kullanım yoktur |
+| **İnsan gözetimi** | Sistem karar vermez, öneri üretir: öğrenci her öğenin kaynak sayfasını görür ve doğrular. Doğrulama çağrısının şüpheli bulduğu soru gerekçesiyle gösterilir ve zayıf konu raporuna katılmaz. Kalıcı silme (belge) onay ister. Hiçbir çıktı başka bir kişiye/kuruma otomatik gönderilmez |
+| **Güvenlik önlemleri** | Injection: belge `<notlar>` içinde veri olarak işaretlenir, istemler içerideki talimatlara uyulmamasını söyler, kanarya içeren belgeyle eval/red team (A07, A12, Q03, S03, C03, R06–R09). Atıf denetimi: modele verilmeyen sayfaya atıf reddedilip yeniden üretilir. Şema doğrulama (Pydantic: 10 özel doğrulayıcı + alan kısıtları; kodla ek denetimler: atıf, soru sayısı, üstveri, belgeye dayanma oranı). Çıktı filtresi: kişisel veri maskeleme; HTML yasağı ve `html.escape`. Yetki: Supabase RLS (bütün tablolar), yalnızca publishable anahtar. Sınırlar: soru 500 karakter, dosya 10 MB / 120 sayfa / 600 parça, en fazla 3 deneme, `max_tokens` |
+| **İzleme** | Her işlem `izler/<tarih>.jsonl`'a yazılır: işlem adı, model, prompt sürümü, girdi/çıktı token, süre, tahmini maliyet, hata; kullanıcı girdisinin maskelenmiş ilk 200 karakteri. Görüntüleme: `python scripts/iz_goster.py --ayrinti`. Saklama: dosyalar sunucuda kalır, Streamlit Cloud'da yeniden başlatmada silinir (en fazla birkaç gün); repoya girmez. Uyarı eşiği (plan): bir işlem > 30 sn ya da hata oranı > %10 |
+| **Maliyet** | İstek başına $0,0011 (asistan) – $0,0065 (10 soru + doğrulama). 1.000 aktif kullanıcı/ay ≈ **$334** (`scripts/maliyet_hesapla.py`). Ücretsiz katmanda $0. Bütçe tavanı: her çağrıda `max_tokens`, istek başına en fazla 3 deneme + 1 doğrulama |
+| **Olay yönetimi** | Yanlış/zararlı çıktı ya da sızıntı bildirilirse: sahip bilgilendirilir (GitHub Issues), ilgili özellik düğmesi kapatılır ya da `LLM_API_KEY` Streamlit Secrets'tan kaldırılarak bütün model çağrıları durdurulur (kill switch), vaka `evals/evaller.json`'a eklenir, düzeltme CI'dan geçince yeniden açılır. Sağlayıcı modeli kaldırırsa: `LLM_MODEL` değiştirilir, eval yeniden koşulur (3 Aralık'ta `gemini-2.5-flash` 404 verdiğinde yapıldığı gibi) |
+| **Değişiklik günlüğü** | v0.1 · 2 Ara · tipli çıktı, RAG, özet/sınav · eval yok · v0.2 · 3 Ara · Supabase + giriş, takvim, İngilizce alevi · eval seti 18 vaka · v0.3 · 3 Ara · Kitaplığım, asistan, akıcı özet · v0.4 · 3 Ara · Cornell, zihin haritası, Pomodoro · v0.5 · 3 Ara · doğrulama çağrısı, zayıf konu raporu, hibrit arama, iz kaydı, kişisel veri filtresi; eval 41 vaka · ilk eval koşusu **bekliyor** |
