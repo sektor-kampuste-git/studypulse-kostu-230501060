@@ -51,9 +51,9 @@ def _service(settings: Settings) -> StudyService:
 def _auth(settings: Settings) -> AuthService | None:
     if not settings.database_enabled:
         return None
-    if "auth" not in st.session_state:
-        st.session_state.auth = AuthService(settings)
-    return st.session_state.auth
+    if "auth_service" not in st.session_state:
+        st.session_state.auth_service = AuthService(settings)
+    return st.session_state.auth_service
 
 
 try:
@@ -75,7 +75,7 @@ with st.sidebar:
         st.caption("Veritabanı ayarlı değil; yalnızca özet ve kısa sınav çalışır.")
     elif auth.user is None:
         mode = st.radio("Hesap", ["Giriş yap", "Hesap oluştur"], horizontal=True)
-        with st.form("auth"):
+        with st.form("login_form"):
             email = st.text_input("E-posta")
             password = st.text_input("Şifre (en az 8 karakter)", type="password")
             if st.form_submit_button(mode, type="primary"):
@@ -103,7 +103,7 @@ with st.sidebar:
                 format_func=lambda c: f"{c.name} · sınav {c.exam_date:%d.%m}",
             )
         with st.expander("Yeni ders ekle", expanded=not courses):
-            with st.form("new_course", clear_on_submit=True):
+            with st.form("new_course_form", clear_on_submit=True):
                 name = st.text_input("Ders adı", max_chars=80)
                 exam = st.date_input(
                     "Sınav tarihi",
@@ -166,7 +166,7 @@ with tab_today:
             st.markdown(f"**{correct}/{len(daily)} doğru.** Yanlışların yarın tekrar gelecek.")
         else:
             st.subheader(f"Günün testi · {len(daily)} soru")
-            choices = render_question_form(key, [s.question for s in daily])
+            choices = render_question_form(f"{key}-form", [s.question for s in daily])
             if choices is not None:
                 if any(c is None for c in choices):
                     st.warning("Alevin yanması için bütün soruları cevapla.")

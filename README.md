@@ -103,6 +103,7 @@ _(EU AI Act risk sınıfı, insan onayı noktası ve model kartı 7. aşamada ek
 |---|---|---|---|
 | 3 Ara 2026 | `gemini-flash-latest` takma adı 503 (sunucu meşgul) verdi | Takma ad en yeni modele yönlenir; yeni modeller ücretsiz katmanda sık yoğunlaşıyor | Sürümü sabitlenmiş modele geçildi |
 | 3 Ara 2026 | Model listesinde görünen `gemini-2.5-flash` 404 (bulunamadı) verdi | Emekliye ayrılan modeller bir süre listede kalabiliyor; asistanın önerdiği varsayılan model güncel değildi | Model seçimi `scripts/baglanti_testi.py` ile gerçek çağrıyla doğrulanıyor; varsayılan `gemini-3.1-flash-lite` yapıldı |
+| 3 Ara 2026 | Giriş ekranı açılırken `StreamlitValueAssignmentNotAllowedError` | Asistanın yazdığı kodda formun anahtarı (`"auth"`) ile oturum değişkeninin adı aynıydı; Streamlit form anahtarlarını salt okunur tutar. Günlük test formunda da aynı çakışma vardı | Oturum değişkenleri ve form anahtarları ayrı adlandırıldı (`auth_service`, `login_form`, `...-form`) |
 
 ## Sınırlar
 
