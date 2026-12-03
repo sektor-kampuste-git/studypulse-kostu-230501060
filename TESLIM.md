@@ -7,7 +7,7 @@
 
 | Ad Soyad | Üniversite / No | GitHub | Sorumluluk |
 |---|---|---|---|
-| [Ad Soyad] | Kocaeli Sağlık ve Teknoloji Üniversitesi / [No] | aybukesude | Ürün kararları, kullanım senaryosu, Supabase kurulumu, elle test ve hata bildirimi, eval koşusu, sunum; kod Claude ile birlikte (bkz. README "AI kullanımı") |
+| Aybüke Sude Emek | Kocaeli Sağlık ve Teknoloji Üniversitesi / 230501060 | aybukesude | Ürün kararları, kullanım senaryosu, Supabase kurulumu, elle test ve hata bildirimi, eval koşusu, sunum; kod Claude ile birlikte (bkz. README "AI kullanımı") |
 
 ## Proje
 
