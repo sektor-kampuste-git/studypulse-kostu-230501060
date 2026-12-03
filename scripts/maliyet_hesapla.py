@@ -1,0 +1,73 @@
+"""İstek başına ve aylık maliyet tahmini.
+
+Kullanım:
+    python scripts/maliyet_hesapla.py                      # varsayılan token ölçümleriyle
+    python scripts/maliyet_hesapla.py evals/sonuclar/2026-12-05.json   # eval ölçümleriyle
+
+Fiyatlar (USD / 1M token, ücretli katman liste fiyatı, Aralık 2026):
+    gemini-3.1-flash-lite : girdi 0.25, çıktı 1.50   (Google duyurusu, Mart 2026)
+    gemini-3-flash-preview: girdi 0.50, çıktı 3.00   (yedek model)
+Gömme (embedding) fiyatı PRICE_EMBED ile ayrı verilir; doğrulanmadığı için varsayımdır.
+Gemini ücretsiz katmanında gerçek ödeme 0'dır; bu tablo ücretli katmana geçildiğinde
+ne kadar tutacağını gösterir.
+"""
+
+from __future__ import annotations
+
+import json
+import sys
+from pathlib import Path
+
+PRICE_IN, PRICE_OUT = 0.25, 1.50
+PRICE_EMBED = 0.15  # varsayım: gömme modeli, USD / 1M token
+
+# Uygulamada gözlenen ortalama token sayıları (istek başına). Eval sonucu verilirse
+# vaka türlerine göre bu değerler ölçümle güncellenir.
+REQUESTS = {
+    "asistan": (2_200, 350),
+    "sinav": (3_000, 2_600),
+    "ozet": (2_400, 900),
+    "kart": (2_600, 1_200),
+    "ingilizce": (500, 2_400),
+}
+# 1.000 aktif kullanıcı için bir kullanıcının günlük ortalama kullanımı (varsayım)
+DAILY_USE = {"asistan": 3, "sinav": 0.5, "ozet": 0.3, "kart": 0.3, "ingilizce": 0.7}
+EMBED_TOKENS_PER_USER_MONTH = 60_000  # ayda ~2 PDF (her biri ~30 sayfa) yükleme
+
+
+def cost(tokens_in: float, tokens_out: float) -> float:
+    """Tek isteğin USD maliyeti."""
+    return tokens_in / 1e6 * PRICE_IN + tokens_out / 1e6 * PRICE_OUT
+
+
+def from_eval(path: Path) -> dict[str, tuple[int, int]]:
+    """Eval sonucundaki vaka türlerine göre ortalama token sayıları."""
+    rows = json.loads(path.read_text(encoding="utf-8"))["sonuclar"]
+    measured: dict[str, list[tuple[int, int]]] = {}
+    for r in rows:
+        key = r["tur"].split("_")[0]
+        if r["token_girdi"] or r["token_cikti"]:
+            measured.setdefault(key, []).append((r["token_girdi"], r["token_cikti"]))
+    return {
+        k: (round(sum(a for a, _ in v) / len(v)), round(sum(b for _, b in v) / len(v)))
+        for k, v in measured.items()
+    }
+
+
+def main(args: list[str]) -> None:
+    requests = dict(REQUESTS)
+    if args:
+        requests.update(from_eval(Path(args[0])))
+    print("| İstek | Girdi token | Çıktı token | İstek başına (USD) |\n|---|---|---|---|")
+    for name, (tin, tout) in requests.items():
+        print(f"| {name} | {tin:,} | {tout:,} | ${cost(tin, tout):.5f} |")
+
+    per_user_day = sum(cost(*requests[k]) * n for k, n in DAILY_USE.items())
+    users = 1_000
+    monthly = per_user_day * 30 * users + users * EMBED_TOKENS_PER_USER_MONTH / 1e6 * PRICE_EMBED
+    print(f"\nKullanıcı başına günlük: ${per_user_day:.4f}")
+    print(f"1.000 kullanıcı / ay (gömme dahil): ${monthly:,.2f}")
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])
