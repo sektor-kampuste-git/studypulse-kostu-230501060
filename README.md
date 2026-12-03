@@ -2,7 +2,13 @@
 
 ![CI](https://github.com/sektor-kampuste-git/studypulse-kostu-230501060/actions/workflows/ci.yml/badge.svg)
 
-Sınav haftasındaki üniversite öğrencileri için: ders notlarını (PDF/metin) yükle, **hangi sayfadan geldiğini gösteren** özet, kısa sınav ve sınav tarihine göre çalışma planı al.
+Sınav haftasındaki üniversite öğrencileri için: ders notlarını (PDF/metin) yükle, **hangi sayfadan geldiğini gösteren** özet ve sınav soruları al; sınav tarihine kadar her gün 10 soruluk testle **alevi** söndürme.
+
+| Özellik | Ne yapar |
+|---|---|
+| Kaynak gösteren özet | Her madde dosya ve sayfa atfıyla; isteğe bağlı "daha anlaşılır anlatım" ayrı etiketle; PDF olarak indirilebilir |
+| Konuya göre kısa sınav | Yazılan konuya en yakın sayfalardan 10 soru |
+| Günlük test ve alev | Ders + sınav tarihi girilir; notlardan bir kez 30 soruluk banka üretilir; her gün bankadan 10 soru gelir, yanlışlar ertesi gün tekrar sorulur; gün kaçırılırsa alev söner |
 
 ## Bağlantılar ve durum
 
@@ -98,11 +104,20 @@ _(EU AI Act risk sınıfı, insan onayı noktası ve model kartı 7. aşamada ek
 | 3 Ara 2026 | `gemini-flash-latest` takma adı 503 (sunucu meşgul) verdi | Takma ad en yeni modele yönlenir; yeni modeller ücretsiz katmanda sık yoğunlaşıyor | Sürümü sabitlenmiş modele geçildi |
 | 3 Ara 2026 | Model listesinde görünen `gemini-2.5-flash` 404 (bulunamadı) verdi | Emekliye ayrılan modeller bir süre listede kalabiliyor; asistanın önerdiği varsayılan model güncel değildi | Model seçimi `scripts/baglanti_testi.py` ile gerçek çağrıyla doğrulanıyor; varsayılan `gemini-3.1-flash-lite` yapıldı |
 
+## Sınırlar
+
+| Sınır | Etkisi |
+|---|---|
+| Supabase ücretsiz projesi 1 hafta kullanılmazsa uykuya geçer | Panelden "Restore" ile yeniden açılır |
+| Özet ve konuya göre sınav için notlar oturumda tutulur | Sayfa yenilenince notları tekrar yüklemek gerekir (bilinçli tercih: PDF sunucuda saklanmaz) |
+| Soru bankası ders oluşturulurken bir kez üretilir (≈ 3 model çağrısı) | Günlük testler bankadan gelir; model çağrısı yoktur |
+| Taranmış (resim) PDF'lerde metin yoktur | Kullanıcıya "seçilebilir metin yok" uyarısı gösterilir |
+
 ## Yol haritası ve bilinen eksikler
 
-1. Kaynak gösteren özet (RAG)
-2. Şemayla doğrulanmış kısa sınav
-3. Sınav tarihine göre çalışma planı
+1. Bilgi kartları (flashcard)
+2. Eval seti ve CI'da otomatik değerlendirme
+3. Canlı demo (Streamlit Community Cloud)
 
 ## Lisans
 
