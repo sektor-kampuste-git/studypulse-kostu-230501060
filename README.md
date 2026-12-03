@@ -71,7 +71,7 @@ flowchart LR
 | Veri | `src/studypulse/storage/`, `supabase/migrations/` | `Repository` arayüzü; Supabase ve bellek içi gerçeklemeler; RLS politikaları |
 
 - **Sağlayıcıdan bağımsızlık:** `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL` ortam değişkenlerinden okunur; Gemini ve OpenRouter yalnızca `.env` değiştirilerek kullanılır.
-- **Model kademesi:** birincil `gemini-3.1-flash-lite` (ucuz, hızlı); yoğunlukta (429/5xx) `LLM_FALLBACK_MODEL` otomatik denenir; kalıcı hatada (401 vb.) denenmez.
+- **Model kademesi:** ana model Groq `openai/gpt-oss-120b` (en hızlı ve en ucuz ölçülen); yedek Gemini `gemini-3.1-flash-lite` başka sağlayıcıda: ana model meşgul ya da hız sınırındaysa (429/5xx) istek hemen yedeğe geçer, kalıcı hatada (401 vb.) geçmez. PDF araması (gömme) Gemini `gemini-embedding-001`. Görev bazlı yönlendirme ile her görev ölçümle seçilen sağlayıcıda başlar (aşağıda "İki sağlayıcı").
 - **Bütçe:** her çağrıda `max_tokens`; bağlama en fazla 6 parça; en fazla 3 deneme; belgede ilgili bölüm yoksa kaynaklı çağrı hiç yapılmaz. Kaydedilen özet/sınav/kartlar tekrar açılınca model çağrılmaz.
 
 ## Kurulum ve çalıştırma
@@ -95,7 +95,7 @@ Testler (ağ bağlantısı gerektirmez): `pytest -q`
 
 | Tarih | Model | Vaka | Geçen | Zorlayıcı geçen | Demo (5 girdi) | Hakem |
 |---|---|---|---|---|---|---|
-| _(ilk koşu 4 Aralık)_ | `gemini-3.1-flash-lite` | 41 | – | – / 14 | – / 5 | kural + LLM hakem |
+| _(ilk koşu 4 Aralık)_ | Groq `openai/gpt-oss-120b` + Gemini yedek | 41 | – | – / 14 | – / 5 | kural + LLM hakem |
 
 | Ölçüm | Değer | Nasıl ölçüldü | Tarih |
 |---|---|---|---|
@@ -133,21 +133,21 @@ Aynı kod yalnızca ayar dosyası değiştirilerek iki sağlayıcıda çalışı
 
 ## Maliyet
 
-`python scripts/maliyet_hesapla.py` (eval sonucu verilirse ölçülen tokenlarla). Fiyat: `gemini-3.1-flash-lite` girdi $0,25 / çıktı $1,50 (1M token başına, ücretli katman). Ücretsiz katmanda gerçek ödeme $0.
+`python scripts/maliyet_hesapla.py` (eval sonucu verilirse ölçülen tokenlarla). Fiyat (1M token, ücretli katman): ana model Groq `openai/gpt-oss-120b` girdi $0,15 / çıktı $0,60; yedek Gemini `gemini-3.1-flash-lite` girdi $0,25 / çıktı $1,50. Hesap ana modelin fiyatıyla; token sayıları Groq iz kaydından (3 Ara). Ücretsiz katmanlarda gerçek ödeme $0.
 
 | İstek | Girdi token | Çıktı token | İstek başına |
 |---|---|---|---|
-| Asistan | 2.200 | 350 | $0,0011 |
-| Sınav (10 soru + doğrulama çağrısı) | 8.000 | 3.000 | $0,0065 |
-| Özet | 2.400 | 900 | $0,0020 |
-| Bilgi kartları | 2.600 | 1.200 | $0,0025 |
-| İngilizce (10 soru) | 500 | 2.400 | $0,0037 |
-| Cornell notu | 2.600 | 1.400 | $0,0028 |
-| Zihin haritası | 2.600 | 600 | $0,0016 |
+| Asistan | 2.200 | 350 | $0,0005 |
+| Sınav (10 soru + doğrulama çağrısı) | 4.800 | 2.700 | $0,0023 |
+| Özet | 2.000 | 850 | $0,0008 |
+| Bilgi kartları | 1.800 | 1.250 | $0,0010 |
+| İngilizce (10 soru) | 500 | 2.400 | $0,0015 |
+| Cornell notu | 1.100 | 700 | $0,0006 |
+| Zihin haritası | 950 | 350 | $0,0004 |
 
-**1.000 aktif kullanıcı / ay:** ≈ **$334** (kullanıcı başına günde 3 asistan sorusu, 0,5 sınav, 0,3 özet, 0,3 kart seti, 0,1 Cornell, 0,1 harita, 0,7 İngilizce testi + ayda ~2 PDF gömme; varsayımlar betikte). Doğrulama çağrısı sınav maliyetini ~%40 artırır (aylık +$28); bunu, yanlış cevap anahtarlı sorunun öğrenciye yanlış öğretmesini önlemek için kabul ettik. Token sayıları ilk eval koşusuyla güncellenecek (şu an gözleme dayalı tahmin).
+**1.000 aktif kullanıcı / ay:** ≈ **$144** (kullanıcı başına günde 3 asistan sorusu, 0,5 sınav, 0,3 özet, 0,3 kart seti, 0,1 Cornell, 0,1 harita, 0,7 İngilizce testi + ayda ~2 PDF gömme; varsayımlar betikte). Doğrulama çağrısı sınav maliyetini ~%30 artırır; bunu, yanlış cevap anahtarlı sorunun öğrenciye yanlış öğretmesini önlemek için kabul ettik. Token sayıları ilk eval koşusuyla güncellenecek (şu an gözleme dayalı tahmin).
 
-**ROI:** `python scripts/roi_hesapla.py` (formül ders reposu `week9/roi_hesapla.py`): 1.000 öğrenci, aylık 39.000 hazırlık isteği, net ≈ **$51.991**/ay, geri ödeme < 1 ay; varsayımlar ve dürüst okuması [`docs/kullanim_senaryosu.md`](docs/kullanim_senaryosu.md) §5 (tasarruf öğrenci saatidir, kasaya giren para değil).
+**ROI:** `python scripts/roi_hesapla.py` (formül ders reposu `week9/roi_hesapla.py`): 1.000 öğrenci, aylık 39.000 hazırlık isteği, net ≈ **$52.181**/ay, geri ödeme < 1 ay; varsayımlar ve dürüst okuması [`docs/kullanim_senaryosu.md`](docs/kullanim_senaryosu.md) §5 (tasarruf öğrenci saatidir, kasaya giren para değil).
 
 **Kaldıraçlar:** kaydedilen çıktıların tekrar açılması bedava; belgede ilgili bölüm yoksa kaynaklı çağrı yapılmaz; en ucuz model birincil, pahalı model yalnızca yedek; `max_tokens` ve bağlam sınırı. Değerlendirilip henüz uygulanmayan: aynı belge + konu için özet önbelleği, Gemini bağlam önbelleği.
 

@@ -23,7 +23,7 @@
 | Beceri | Kullanıldı mı | Kanıt (dosya yolu) | Sayı |
 |---|---|---|---|
 | Tipli ve doğrulanmış çıktılar (H3) | Evet | `src/studypulse/schemas.py`, `llm/structured.py`, `features/grounding.py`, `features/quiz.py`, `features/verify.py` | 10 özel Pydantic doğrulayıcı + kodla ek denetimler (atıf, belgeye dayanma ≥%60, soru sayısı, üstveri, doğrulayıcı kapsamı); en fazla 3 deneme |
-| Sağlayıcıdan bağımsız istemci + maliyet ölçümü (H4) | Evet | `llm/openai_compat.py`, `llm/fallback.py`, `tracing.py`, `.env.example`, `scripts/maliyet_hesapla.py` | 2 sağlayıcı (Gemini; OpenRouter [ ] testi); istek başına $0,0011–0,0065; her işlemin maliyeti ekranda ve izde |
+| Sağlayıcıdan bağımsız istemci + maliyet ölçümü (H4) | Evet | `llm/openai_compat.py`, `llm/fallback.py`, `tracing.py`, `.env.example`, `scripts/maliyet_hesapla.py` | 2 sağlayıcı (Groq ana + Gemini yedek, aynı kod; ölçüm README "İki sağlayıcı"); istek başına $0,0004–0,0023; her işlemin maliyeti ekranda ve izde |
 | RAG + hibrit arama + değerlendirme (H5) | Evet | `src/studypulse/rag/` (`keyword.py`: BM25 + RRF), `supabase/migrations/20261203b_sources.sql` (`match_chunks`), `evals/getirme_isabeti.py` | 13 soruda BM25 isabet@1 %92 (3 Ara); vektör/hibrit [ ]; atıf doğrulaması %100 kodla |
 | Spec + AGENTS.md ile ajan destekli geliştirme (H6) | Evet | [`SPEC.md`](SPEC.md) (17 kabul kriteri → test), [`AGENTS.md`](AGENTS.md), commit geçmişi | 110+ ağsız test; SPEC proje ortasında yazıldı (README'de belirtildi) |
 | Araç çağıran ajan + bütçe / MCP (H7) | Hayır (ders şartı "RAG veya araçlar"; RAG seçildi) | – | – |
@@ -41,7 +41,7 @@
 
 ## Maliyet
 
-- İstek başına: $0,0011 (asistan) – $0,0065 (10 soruluk sınav + doğrulama çağrısı) · aylık tahmin (1.000 kullanıcı, kullanıcı başına günde ~5 istek): ≈ $334 · kaldıraçlar: kaydedilen çıktıların bedava tekrar açılması, oturum içi okuma önbelleği, ilgisiz soruda kaynaklı çağrı yapılmaması, en ucuz model birincil (yedek 2 kat pahalı, yalnızca yoğunlukta), `max_tokens`, bağlam sınırı, `reasoning_effort=minimal`
+- İstek başına: $0,0004 (zihin haritası) – $0,0023 (10 soruluk sınav + doğrulama çağrısı) · aylık tahmin (1.000 kullanıcı, kullanıcı başına günde ~5 istek): ≈ $144 · kaldıraçlar: kaydedilen çıktıların bedava tekrar açılması, oturum içi okuma önbelleği, ilgisiz soruda kaynaklı çağrı yapılmaması, ölçümle en hızlı ve ucuz model ana (Groq), yedek başka sağlayıcıda yalnızca meşgulken, `max_tokens`, bağlam sınırı, `reasoning_effort=minimal`
 
 ## Güvenlik ve yönetişim
 

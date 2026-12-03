@@ -49,7 +49,7 @@
 - **Veri nerede:** metin parçaları ve vektörler Supabase'de (AB bölgesi), PDF dosyası saklanmaz. Model çağrıları Google Gemini API'ye gider (yurt dışı, kapalı ağırlıklı model). Açık ağırlıklı alternatif: aynı kod Ollama ile yerelde çalışabilir (`LLM_BASE_URL`), veri kurum içinde kalır.
 
 ## 4. Model ve mimari
-- **Kademe:** en ucuz model (`gemini-3.1-flash-lite`) birincil; yoğunlukta otomatik yedek (`gemini-3-flash-preview`, 2 kat pahalı); eval hakemi daha güçlü model. Düşünme süresi `LLM_REASONING_EFFORT=minimal`.
+- **Kademe:** ana model Groq `openai/gpt-oss-120b` (ölçümde en hızlı ve en ucuz); meşgul/hız sınırındaysa başka sağlayıcıdaki yedek Gemini `gemini-3.1-flash-lite`; görev bazlı yönlendirme eval karşılaştırmasıyla seçilir; eval hakemi yedek model. Düşünme süresi `LLM_REASONING_EFFORT=minimal`.
 - **Önbellek:** kaydedilen materyaller yeniden açılınca model çağrılmaz; veritabanı okumaları oturumda önbellekte (60 sn). Önbellek oranı tahmini: materyal açılışlarının ~%50'si tekrar (geçici).
 - **Bileşenler:** RAG (Supabase pgvector + BM25, RRF) · şema + doğrulama çağrısı · iz kaydı. Ajan/MCP yok (RAG seçildi).
 - **Sağlayıcıdan bağımsız:** `LLM_BASE_URL` / `LLM_API_KEY` / `LLM_MODEL` ile model bir günde değişir; 3 Aralık'ta `gemini-2.5-flash` 404 verince yalnızca `.env` değiştirildi.
@@ -60,13 +60,13 @@
 | Kalem | Aylık USD |
 |---|---:|
 | **Tasarruf** (39.000 hazırlık isteği × 28 dk = 18.200 öğrenci saati × $3) | **$54.600** |
-| Token (model + gömme, 1.000 kullanıcı) | −$334 |
+| Token (model + gömme, 1.000 kullanıcı) | −$144 |
 | Hata maliyeti (%10 × $0,5) | −$1.950 |
 | Bakım (20 sa × $15) | −$300 |
 | Platform (Supabase Pro) | −$25 |
-| **Net** | **$51.991** |
+| **Net** | **$52.181** |
 
-- Kurulum ~$1.200 (80 saat) → geri ödeme < 1 ay. **Duyarlılık:** hata oranı %40 olsa bile net $46.141; başa baş için öğrenci saatinin $0,14 değerinde olması yeter.
+- Kurulum ~$1.200 (80 saat) → geri ödeme < 1 ay. **Duyarlılık:** hata oranı %40 olsa bile net $46.331; başa baş için öğrenci saatinin $0,13 değerinde olması yeter.
 - **Dürüst okuma:** "tasarruf" öğrencinin zamanıdır, kimsenin kasasına giren para değildir; ödeyen taraf (ör. üniversite) için gerekçe öğrenci saatidir. Asıl risk maliyet değil, **öğrenme kaybıdır**: öğrenci kendi özetini çıkarmayınca daha az öğrenebilir. Bu yüzden Cornell'de "notları gizle" ve sınav → zayıf konu döngüsü aktif hatırlamaya yönlendirir. 18.200 saatin gerçek tasarruf olup olmadığı pilotta ölçülmelidir.
 
 ## 6. Değerlendirme (eval yok değil mi?)

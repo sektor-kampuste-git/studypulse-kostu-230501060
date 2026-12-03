@@ -5,8 +5,9 @@ Kullanım:
     python scripts/maliyet_hesapla.py evals/sonuclar/2026-12-05.json   # eval ölçümleriyle
 
 Fiyatlar (USD / 1M token, ücretli katman liste fiyatı, Aralık 2026):
-    gemini-3.1-flash-lite : girdi 0.25, çıktı 1.50   (Google duyurusu, Mart 2026)
-    gemini-3-flash-preview: girdi 0.50, çıktı 3.00   (yedek model)
+    openai/gpt-oss-120b (Groq): girdi 0.15, çıktı 0.60   (ana model; Groq model sayfası)
+    gemini-3.1-flash-lite     : girdi 0.25, çıktı 1.50   (yedek model; Google)
+Hesap ana modelin fiyatıyla yapılır; yedeğe geçilen isteklerin payı ölçülünce eklenecek.
 Gömme (embedding) fiyatı PRICE_EMBED ile ayrı verilir; doğrulanmadığı için varsayımdır.
 Gemini ücretsiz katmanında gerçek ödeme 0'dır; bu tablo ücretli katmana geçildiğinde
 ne kadar tutacağını gösterir.
@@ -18,19 +19,19 @@ import json
 import sys
 from pathlib import Path
 
-PRICE_IN, PRICE_OUT = 0.25, 1.50
+PRICE_IN, PRICE_OUT = 0.15, 0.60  # ana model: Groq openai/gpt-oss-120b
 PRICE_EMBED = 0.15  # varsayım: gömme modeli, USD / 1M token
 
-# Uygulamada gözlenen ortalama token sayıları (istek başına). Eval sonucu verilirse
-# vaka türlerine göre bu değerler ölçümle güncellenir.
+# İstek başına token. sinav/ozet/kart/cornell/harita: Groq iz kaydından (3 Ara 2026, scripts/iz_goster.py);
+# asistan/ingilizce: Gemini döneminden gözlem (Groq'ta henüz ölçülmedi). Eval sonucu verilirse ölçümle güncellenir.
 REQUESTS = {
     "asistan": (2_200, 350),
-    "sinav": (8_000, 3_000),  # üretim (3.000 / 2.600) + doğrulama çağrısı (~5.000 / ~400)
-    "ozet": (2_400, 900),
-    "kart": (2_600, 1_200),
+    "sinav": (4_800, 2_700),  # üretim (~2.000 / ~2.000) + doğrulama çağrısı (~2.800 / ~650)
+    "ozet": (2_000, 850),
+    "kart": (1_800, 1_250),
     "ingilizce": (500, 2_400),
-    "cornell": (2_600, 1_400),
-    "harita": (2_600, 600),
+    "cornell": (1_100, 700),
+    "harita": (950, 350),
 }
 # 1.000 aktif kullanıcı için bir kullanıcının günlük ortalama kullanımı (varsayım)
 DAILY_USE = {"asistan": 3, "sinav": 0.5, "ozet": 0.3, "kart": 0.3, "ingilizce": 0.7, "cornell": 0.1, "harita": 0.1}
