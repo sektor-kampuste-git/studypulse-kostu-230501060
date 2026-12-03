@@ -52,3 +52,11 @@ def test_separate_embedding_provider_is_used_when_given():
     env = {**VALID_ENV, "EMBEDDING_BASE_URL": "http://localhost:11434/v1", "EMBEDDING_API_KEY": "x"}
     settings = Settings.from_env(env)
     assert settings.effective_embedding_base_url.startswith("http://localhost:11434")
+
+
+def test_database_is_optional_and_detected():
+    assert not Settings.from_env(VALID_ENV).database_enabled
+    env = {**VALID_ENV, "SUPABASE_URL": "https://abc.supabase.co", "SUPABASE_KEY": "sb_publishable_x"}
+    settings = Settings.from_env(env)
+    assert settings.database_enabled
+    assert "sb_publishable_x" not in repr(settings)

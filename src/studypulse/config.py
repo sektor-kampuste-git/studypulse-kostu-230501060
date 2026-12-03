@@ -36,6 +36,13 @@ class Settings(BaseModel):
     embedding_model: str = Field(default="gemini-embedding-001", min_length=1)
     embedding_base_url: HttpUrl | None = None
     embedding_api_key: SecretStr | None = None
+    supabase_url: HttpUrl | None = None
+    supabase_key: SecretStr | None = None
+
+    @property
+    def database_enabled(self) -> bool:
+        """Supabase ayarları verilmişse True; değilse uygulama yalnızca oturumluk çalışır."""
+        return self.supabase_url is not None and self.supabase_key is not None
 
     @property
     def effective_embedding_base_url(self) -> str:
@@ -79,6 +86,8 @@ class Settings(BaseModel):
             "embedding_model": source.get("EMBEDDING_MODEL"),
             "embedding_base_url": source.get("EMBEDDING_BASE_URL"),
             "embedding_api_key": source.get("EMBEDDING_API_KEY"),
+            "supabase_url": source.get("SUPABASE_URL"),
+            "supabase_key": source.get("SUPABASE_KEY"),
         }
         raw.update({k: v for k, v in optional.items() if v})
         if missing:
