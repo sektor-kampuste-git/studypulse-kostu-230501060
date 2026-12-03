@@ -175,3 +175,7 @@ class Repository(Protocol):
     def list_items(self, course_id: str | None = None) -> list[SavedItem]:
         """Kayıtlı çalışmalar, en yeniden eskiye (ders verilmezse bütün dersler)."""
         ...
+
+    def delete_items(self, item_ids: list[str]) -> None:
+        """Seçilen kayıtları siler (yalnızca kullanıcının kendi kayıtları; RLS)."""
+        ...

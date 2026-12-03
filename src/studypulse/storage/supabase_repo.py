@@ -81,6 +81,11 @@ class SupabaseRepository:
         )
         return Exam(row["id"], row["course_id"], row["kind"], _d(row["exam_date"]))
 
+    def delete_items(self, item_ids: list[str]) -> None:
+        """Seçilen kayıtları siler; RLS başka kullanıcının kaydına dokunmayı engeller."""
+        if item_ids:
+            self._db.table("saved_items").delete().in_("id", item_ids).execute()
+
     def delete_exam(self, exam_id: str) -> None:
         """Sınavı siler."""
         self._db.table("exams").delete().eq("id", exam_id).execute()

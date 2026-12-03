@@ -140,6 +140,11 @@ class InMemoryRepository:
         self.items.insert(0, item)
         return item
 
+    def delete_items(self, item_ids: list[str]) -> None:
+        """Seçilen kayıtları siler."""
+        drop = set(item_ids)
+        self.items = [i for i in self.items if i.id not in drop]
+
     def list_items(self, course_id: str | None = None) -> list[SavedItem]:
         """En yeniden eskiye."""
         return [i for i in self.items if course_id is None or i.course_id == course_id]

@@ -32,3 +32,16 @@ def test_cache_expires_after_ttl():
     now[0] = 61
     repo.list_courses()
     assert inner.reads == 2
+
+
+def test_deleting_items_clears_cached_list():
+    from studypulse.storage import InMemoryRepository
+    from studypulse.storage.cache import CachingRepository
+
+    repo = CachingRepository(InMemoryRepository())
+    course = repo.create_course("Kitaplığım")
+    a = repo.save_item(course.id, "quiz", "Sınav: A", {})
+    b = repo.save_item(course.id, "quiz", "Sınav: B", {})
+    assert len(repo.list_items()) == 2
+    repo.delete_items([a.id])
+    assert [i.id for i in repo.list_items()] == [b.id]

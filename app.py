@@ -670,30 +670,103 @@ MATERIAL_GROUPS = [  # (tür, grup başlığı) — Materyallerim'de bu sırayla
 TITLE_PREFIX = ("Özet: ", "Sınav: ", "Kartlar: ", "Cornell: ", "Harita: ", "Plan: ")
 
 
+PANEL_LIMIT = 5  # panelde grup başına gösterilen en yeni materyal sayısı
+
+
+def short_title(item) -> str:
+    """Grup adı zaten türü söylediği için başlıktaki "Sınav: " gibi öneki atar."""
+    title = item.title
+    for prefix in TITLE_PREFIX:
+        title = title.removeprefix(prefix)
+    return title
+
+
+def when(item) -> str:
+    return f"{item.created_at[8:10]}.{item.created_at[5:7]} {item.created_at[11:16]}"
+
+
+def material_groups() -> list[tuple[str, str, list]]:
+    """(tür, başlık, kayıtlar); boş gruplar ve sınav çözüm kayıtları (attempt) hariç."""
+    items = repo.list_items()
+    groups = [(kind, label, [i for i in items if i.kind == kind]) for kind, label in MATERIAL_GROUPS]
+    return [g for g in groups if g[2]]
+
+
+@st.dialog("Materyallerim", width="large")
+def materials_manager(start_kind: str | None = None) -> None:
+    """Bütün materyaller türlerine göre sekmelerde; seçip toplu silme."""
+    groups = material_groups()
+    if not groups:
+        st.caption("Materyal kalmadı.")
+        return
+    if start_kind:  # "tümünü gör"e basılan grubun sekmesi önde
+        groups.sort(key=lambda g: g[0] != start_kind)
+    st.caption("Silmek istediklerini seç. Açmak için pencereyi kapatıp sağdaki listeden tıkla.")
+    tabs = st.tabs([f"{label} · {len(group)}" for _, label, group in groups])
+    for tab, (kind, _, group) in zip(tabs, groups):
+        with tab:
+            a, b, _ = st.columns([1, 1, 3])
+            if a.button("Tümünü seç", key=f"all-{kind}"):
+                for item in group:
+                    ss[f"sel-{item.id}"] = True
+                st.rerun(scope="fragment")
+            if b.button("Seçimi temizle", key=f"none-{kind}"):
+                for item in group:
+                    ss[f"sel-{item.id}"] = False
+                st.rerun(scope="fragment")
+            with st.container(height=360, border=False):
+                for item in group:
+                    st.checkbox(f"{short_title(item)}  ·  {when(item)}", key=f"sel-{item.id}")
+    every = [i for _, _, group in groups for i in group]
+    chosen = [i for i in every if ss.get(f"sel-{i.id}")]
+    st.divider()
+    if not chosen:
+        st.caption("Seçili materyal yok.")
+        return
+    if not ss.get("confirm_delete"):
+        if st.button(f"Seçilenleri sil ({len(chosen)})", type="primary"):
+            ss.confirm_delete = True
+            st.rerun(scope="fragment")
+        return
+    st.warning(f"{len(chosen)} materyal kalıcı olarak silinecek. Bu geri alınamaz. "
+               "Sınav sonuçların Zayıf konularım raporunda kalır.")
+    yes, no, _ = st.columns([1, 1, 3])
+    if yes.button("Evet, sil", type="primary"):
+        repo.delete_items([i.id for i in chosen])
+        for i in chosen:
+            ss.pop(f"sel-{i.id}", None)
+        ss.confirm_delete = False
+        ss.flash = (f"{len(chosen)} materyal silindi.", [])
+        st.rerun()
+    if no.button("Vazgeç"):
+        ss.confirm_delete = False
+        st.rerun(scope="fragment")
+
+
 def materials_panel() -> None:
-    """Hazırlanan materyaller türlerine göre gruplanır; grup açılınca konular listelenir,
-    tıklanan materyal pencerede açılır. Liste uzarsa kutu kendi içinde kaydırılır."""
+    """Hazırlanan materyaller türlerine göre gruplanır; her grupta en yeni 5 tanesi görünür,
+    tıklanan pencerede açılır. Hepsini görmek ve silmek için yönetim penceresi."""
     with st.container(border=True):
         st.markdown('<div class="sp-panel">Materyallerim</div>', unsafe_allow_html=True)
-        items = repo.list_items()
-        groups = [(kind, label, [i for i in items if i.kind == kind]) for kind, label in MATERIAL_GROUPS]
-        groups = [g for g in groups if g[2]]
+        groups = material_groups()
         if not groups:
             st.caption("Hazırladığın özet, sınav, kart, Cornell notu ve zihin haritaları burada durur.")
             return
-        with st.container(height=340 if len(items) > 6 else "content", border=False):
-            for kind, label, group in groups:
-                with st.expander(f"{label} · {len(group)}"):
-                    for item in group:
-                        title = item.title
-                        for prefix in TITLE_PREFIX:
-                            title = title.removeprefix(prefix)
-                        label_text = title if len(title) <= 44 else title[:42] + "…"
-                        with st.container(key=f"nav_mat{item.id.replace('-', '')[:16]}"):
-                            when = f"{item.created_at[8:10]}.{item.created_at[5:7]} {item.created_at[11:16]}"
-                            if st.button(label_text, key=f"mat-{item.id}", width="stretch",
-                                         help=f"{item.title} · {when}"):
-                                material_dialog(item.id)
+        for kind, label, group in groups:
+            with st.expander(f"{label} · {len(group)}"):
+                for item in group[:PANEL_LIMIT]:
+                    title = short_title(item)
+                    with st.container(key=f"nav_mat{item.id.replace('-', '')[:16]}"):
+                        if st.button(title if len(title) <= 44 else title[:42] + "…", key=f"mat-{item.id}",
+                                     width="stretch", help=f"{item.title} · {when(item)}"):
+                            material_dialog(item.id)
+                if len(group) > PANEL_LIMIT and st.button(
+                        f"Tümünü gör ({len(group)})", key=f"more-{kind}", width="stretch"):
+                    ss.confirm_delete = False
+                    materials_manager(kind)
+        if st.button("Düzenle / sil", key="mat-manage", width="stretch"):
+            ss.confirm_delete = False
+            materials_manager()
 
 
 def right_panel() -> None:

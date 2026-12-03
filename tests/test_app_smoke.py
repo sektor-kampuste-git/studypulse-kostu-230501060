@@ -92,3 +92,5 @@ def test_quiz_and_cards_open_in_window_without_errors(app, monkeypatch, tmp_path
     assert "Yapay zekâ ile üretildi" in text
     next(b for b in app.button if b.label == "Kart hazırla").click().run()
     assert not app.exception and "Kartları aç" in {b.label for b in app.button}
+    next(b for b in app.button if b.label == "Düzenle / sil").click().run()
+    assert not app.exception
