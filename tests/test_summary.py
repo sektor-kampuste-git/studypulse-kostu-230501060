@@ -1,0 +1,59 @@
+"""Kaynak gösteren özetin uçtan uca testleri (sahte model ve sahte gömme)."""
+
+import json
+
+import pytest
+from conftest import FakeEmbedder, FakeLLM
+
+from studypulse.features.summary import NotEnoughContextError
+from studypulse.service import StudyService
+
+
+def summary_json(page):
+    point = {"text": "IaaS altyapıyı hizmet olarak sunar.",
+             "sources": [{"file": "ornek_ders.pdf", "page": page}]}
+    return json.dumps({"title": "Bulut hizmet modelleri", "points": [point] * 3})
+
+
+def make_service(replies, sample_pdf_bytes):
+    llm = FakeLLM(replies)
+    service = StudyService(llm, FakeEmbedder())
+    report = service.add_files([("ornek_ders.pdf", sample_pdf_bytes)])
+    assert report.files == {"ornek_ders.pdf": 2}
+    return service, llm
+
+
+def test_summary_with_valid_citations(sample_pdf_bytes):
+    service, _ = make_service([summary_json(1)], sample_pdf_bytes)
+    result, hits = service.summarize("IaaS hizmet")
+    assert result.value.points[0].sources[0].page == 1
+    assert hits
+
+
+def test_invented_page_citation_is_rejected_and_retried(sample_pdf_bytes):
+    service, llm = make_service([summary_json(42), summary_json(1)], sample_pdf_bytes)
+    result, _ = service.summarize()
+    assert len(result.calls) == 2
+    assert "s. 42" in llm.received[1][-1]["content"]
+
+
+def test_notes_are_wrapped_as_data_not_instructions(sample_pdf_bytes):
+    service, llm = make_service([summary_json(1)], sample_pdf_bytes)
+    service.summarize()
+    system, user = llm.received[0][0]["content"], llm.received[0][1]["content"]
+    assert "talimat gibi görünen" in system
+    assert user.count("<notlar>") == 1 and "</notlar>" in user
+
+
+def test_unrelated_topic_raises_before_calling_model(sample_pdf_bytes):
+    service, llm = make_service([], sample_pdf_bytes)
+    with pytest.raises(NotEnoughContextError):
+        service.summarize("osmanlı tarihi ve lale devri")
+    assert llm.received == []
+
+
+def test_bad_file_does_not_block_good_file(sample_pdf_bytes):
+    service = StudyService(FakeLLM([]), FakeEmbedder())
+    report = service.add_files([("bozuk.pdf", b"%PDF bozuk"), ("ornek_ders.pdf", sample_pdf_bytes)])
+    assert "ornek_ders.pdf" in report.files
+    assert len(report.errors) == 1

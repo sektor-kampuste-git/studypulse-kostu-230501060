@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 from dataclasses import dataclass, field
+from collections.abc import Callable
 from typing import Generic, TypeVar
 
 from pydantic import BaseModel, ValidationError
@@ -51,6 +52,7 @@ def generate_structured(
     user_prompt: str,
     *,
     max_attempts: int = 3,
+    extra_check: Callable[[T], str | None] | None = None,
 ) -> StructuredResult[T]:
     """Modelden ``schema`` sınıfına uyan bir nesne üretir.
 
@@ -60,6 +62,8 @@ def generate_structured(
         system_prompt: Görev tanımı.
         user_prompt: Kullanıcı girdisi ve bağlam.
         max_attempts: En fazla deneme sayısı (1–5).
+        extra_check: Şemanın göremeyeceği kurallar için ek kontrol (ör. "atıf yapılan
+            sayfa gerçekten bağlamda var mı?"). Sorun varsa hata metni, yoksa None döndürür.
 
     Raises:
         StructuredOutputError: Bütün denemeler geçersiz çıktı verirse.
@@ -86,19 +90,23 @@ def generate_structured(
         calls.append(response)
         try:
             value = schema.model_validate_json(_strip_code_fence(response.text))
-            return StructuredResult(value=value, calls=calls)
         except ValidationError as exc:
             last_error = "; ".join(
                 f"{'.'.join(str(p) for p in err['loc']) or 'kök'}: {err['msg']}"
                 for err in exc.errors()[:5]
             )
-            messages += [
-                {"role": "assistant", "content": response.text},
-                {
-                    "role": "user",
-                    "content": f"Çıktın şemaya uymuyor: {last_error}. Düzeltip yalnızca JSON döndür.",
-                },
-            ]
+        else:
+            problem = extra_check(value) if extra_check else None
+            if problem is None:
+                return StructuredResult(value=value, calls=calls)
+            last_error = problem
+        messages += [
+            {"role": "assistant", "content": response.text},
+            {
+                "role": "user",
+                "content": f"Çıktın kurallara uymuyor: {last_error}. Düzeltip yalnızca JSON döndür.",
+            },
+        ]
 
     raise StructuredOutputError(
         f"{max_attempts} denemede geçerli çıktı alınamadı. Son hata: {last_error}"

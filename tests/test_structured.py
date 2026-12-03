@@ -3,22 +3,10 @@
 import json
 
 import pytest
+from conftest import FakeLLM
 
-from studypulse.llm import LLMResponse, StructuredOutputError, generate_structured
+from studypulse.llm import StructuredOutputError, generate_structured
 from studypulse.schemas import SourceRef
-
-
-class FakeLLM:
-    """Sırayla önceden yazılmış cevapları döndüren sahte model."""
-
-    def __init__(self, replies):
-        self.replies = list(replies)
-        self.received = []
-
-    def complete(self, messages, *, json_mode=False):
-        self.received.append(list(messages))
-        return LLMResponse(text=self.replies.pop(0), model="fake", input_tokens=10, output_tokens=5)
-
 
 VALID = json.dumps({"file": "notlar.pdf", "page": 2})
 
@@ -39,7 +27,21 @@ def test_invalid_output_is_retried_with_error_feedback():
     result = generate_structured(fake, SourceRef, "görev", "girdi")
     assert len(result.calls) == 2
     assert result.total_tokens == 30
-    assert "şemaya uymuyor" in fake.received[1][-1]["content"]
+    assert "kurallara uymuyor" in fake.received[1][-1]["content"]
+
+
+def test_extra_check_failure_triggers_retry():
+    other = json.dumps({"file": "notlar.pdf", "page": 9})
+    fake = FakeLLM([other, VALID])
+    result = generate_structured(
+        fake,
+        SourceRef,
+        "g",
+        "g",
+        extra_check=lambda s: None if s.page == 2 else "sayfa 9 bağlamda yok",
+    )
+    assert result.value.page == 2
+    assert "sayfa 9 bağlamda yok" in fake.received[1][-1]["content"]
 
 
 def test_gives_up_after_max_attempts():
