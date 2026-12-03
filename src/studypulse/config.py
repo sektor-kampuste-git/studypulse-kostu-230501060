@@ -41,6 +41,8 @@ class Settings(BaseModel):
     llm_fallback_base_url: HttpUrl | None = None
     llm_fallback_api_key: SecretStr | None = None
     llm_fallback_reasoning_effort: Literal["none", "minimal", "low", "medium", "high"] | None = None
+    # Görev bazlı yönlendirme, ör. "ozet=yedek,asistan=ana" (bkz. llm/routing.py); boşsa hepsi ana
+    llm_routes: str | None = None
     embedding_model: str = Field(default="gemini-embedding-001", min_length=1)
     embedding_base_url: HttpUrl | None = None
     embedding_api_key: SecretStr | None = None
@@ -61,6 +63,15 @@ class Settings(BaseModel):
     def effective_embedding_api_key(self) -> str:
         """Gömme anahtarı; ayrıca verilmemişse sohbet anahtarı kullanılır."""
         return (self.embedding_api_key or self.llm_api_key).get_secret_value()
+
+    @field_validator("llm_routes")
+    @classmethod
+    def _routes_valid(cls, value: str | None) -> str | None:
+        """Hatalı yönlendirme ayarı uygulama açılırken bildirilir, sessizce yok sayılmaz."""
+        from studypulse.llm.routing import parse_routes
+
+        parse_routes(value)
+        return value
 
     @field_validator("llm_api_key")
     @classmethod
@@ -96,6 +107,7 @@ class Settings(BaseModel):
             "llm_fallback_base_url": source.get("LLM_FALLBACK_BASE_URL"),
             "llm_fallback_api_key": source.get("LLM_FALLBACK_API_KEY"),
             "llm_fallback_reasoning_effort": source.get("LLM_FALLBACK_REASONING_EFFORT"),
+            "llm_routes": source.get("LLM_ROUTES"),
             "embedding_model": source.get("EMBEDDING_MODEL"),
             "embedding_base_url": source.get("EMBEDDING_BASE_URL"),
             "embedding_api_key": source.get("EMBEDDING_API_KEY"),

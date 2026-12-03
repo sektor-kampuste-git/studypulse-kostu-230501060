@@ -95,3 +95,21 @@ def build_clients(settings: Settings) -> list[OpenAICompatibleClient]:
     if settings.llm_fallback_model:
         clients.append(OpenAICompatibleClient(settings, fallback=True))
     return clients
+
+
+def build_router(settings: Settings):
+    """Uygulamanın kullandığı istemci: görev bazlı yönlendirme + her rotada yedeğe geçiş.
+
+    ``LLM_ROUTES`` boşsa bütün görevler ana sağlayıcıda başlar, meşgulse yedeğe geçer.
+    "yedek" yazılan görevler yedek sağlayıcıda başlar, meşgulse anaya geçer.
+    """
+    from studypulse.llm.fallback import FallbackClient
+    from studypulse.llm.routing import RoutingClient, parse_routes
+
+    clients = build_clients(settings)
+    default = FallbackClient(clients)
+    if len(clients) == 1:
+        return RoutingClient({}, default)
+    reverse = FallbackClient(list(reversed(clients)))
+    routes = {name: reverse for name, choice in parse_routes(settings.llm_routes).items() if choice == "yedek"}
+    return RoutingClient(routes, default)

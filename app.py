@@ -29,8 +29,8 @@ from studypulse.config import ConfigError, Settings  # noqa: E402
 from studypulse.features.english import LEVELS  # noqa: E402
 from studypulse.features.export import cornell_to_pdf, summary_to_pdf  # noqa: E402
 from studypulse.features.summary import NotEnoughContextError  # noqa: E402
-from studypulse.llm import FallbackClient, ProviderError, StructuredOutputError  # noqa: E402
-from studypulse.llm.openai_compat import build_clients  # noqa: E402
+from studypulse.llm import ProviderError, StructuredOutputError  # noqa: E402
+from studypulse.llm.openai_compat import build_router  # noqa: E402
 from studypulse.rag import OpenAICompatibleEmbedder  # noqa: E402
 from studypulse.schemas import CornellNote, MindMap, Quiz, Summary  # noqa: E402
 from studypulse.service import StudyService  # noqa: E402
@@ -83,8 +83,8 @@ def _settings() -> Settings:
 def _service(settings: Settings) -> StudyService:
     """Her tarayıcı oturumuna ayrı hizmet. Yedek model tanımlıysa birincil yoğunken ona geçilir."""
     if "service" not in ss:
-        clients = build_clients(settings)
-        ss.tracer = TracingClient(FallbackClient(clients), trace_dir_from_env())  # her işlem izlenir
+        # görev bazlı yönlendirme + yedeğe geçiş; her işlem izlenir
+        ss.tracer = TracingClient(build_router(settings), trace_dir_from_env())
         ss.service = StudyService(ss.tracer, OpenAICompatibleEmbedder(settings))
     return ss.service
 

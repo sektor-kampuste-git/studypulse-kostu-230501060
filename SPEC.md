@@ -32,6 +32,7 @@
 | K15 | Kullanıcılar yalnızca kendi verisini görür (Supabase RLS); giriş yapmadan deneme verisi sekmede kalır | `supabase/migrations/*` (RLS politikaları), elle red team M2 |
 | K16 | Arayüz bütün sayfaları hatasız açar | `test_app_smoke.py` (AppTest) |
 | K17 | `pytest -q` ağsız ve yeşil; CI her push'ta çalışır | `.github/workflows/ci.yml` |
+| K18 | Her görev `LLM_ROUTES`'ta seçilen sağlayıcıya gider; hatalı ayar uygulama açılırken değişken adıyla bildirilir; yedek başka sağlayıcıda olabilir | `test_routing.py`, `test_config.py::test_fallback_can_live_on_another_provider` |
 
 ## 4. Kapsam dışı
 - 18 yaş altı kullanıcılar (YKS/LGS): veli onayı (KVKK) ve doğrulanmış soru bankası gerektirir

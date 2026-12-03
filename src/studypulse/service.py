@@ -15,6 +15,7 @@ dersine kaydedilir. Ders adları yalnızca sınav takvimi ve ders programı içi
 
 from __future__ import annotations
 
+import functools
 from dataclasses import dataclass, field
 from datetime import date, time
 
@@ -29,6 +30,7 @@ from studypulse.features.report import TopicStat, attempt_payload, weak_topics
 from studypulse.features.verify import verify
 from studypulse.features.summary import summarize
 from studypulse.llm import LLMClient, StructuredResult
+from studypulse.llm.routing import task
 from studypulse.privacy import redact
 from studypulse.rag import (
     Chunk,
@@ -44,6 +46,17 @@ from studypulse.storage import Course, Exam, Repository, ScheduleEntry
 from studypulse.storage.vector import CourseVectorStore
 
 LIBRARY_NAME = "Kitaplığım"
+
+
+def routed(name: str):
+    """Metodun model çağrılarını ``name`` görevine bağlar (görev bazlı yönlendirme, ``llm.routing``)."""
+    def wrap(method):
+        @functools.wraps(method)
+        def inner(*args, **kwargs):
+            with task(name):
+                return method(*args, **kwargs)
+        return inner
+    return wrap
 TEXT_LIMITS = (50, 20_000)
 
 
@@ -225,6 +238,7 @@ class StudyService:
         return report
 
     # Çalışma araçları ----------------------------------------------------------------------
+    @routed("ozet")
     def summarize(self, topic: str = "") -> tuple[StructuredResult[Summary], list[SearchHit]]:
         """Kaynaklı özet (genel bilgi modunda yoktur; özetin kaynağa dayanması gerekir).
 
@@ -235,6 +249,7 @@ class StudyService:
             raise ValueError("Özet için Kitaplığım'dan bir belge seç; özet her zaman kaynağa dayanır.")
         return summarize(self._client, self._retriever, topic)
 
+    @routed("asistan")
     def assistant(self, question: str) -> AssistantReply:
         """Her soruya cevap verir: belge seçiliyse önce belgede arar (kaynaklı), belgede
         ilgili bölüm yoksa ya da cevap bulunamazsa genel bilgiyle cevaplar (etiketli)."""
@@ -257,6 +272,7 @@ class StudyService:
         result, context = self.draft_quiz(topic, count)
         return self.check_quiz(result, context) if check else result
 
+    @routed("sinav")
     def draft_quiz(self, topic: str, count: int = 10) -> tuple[StructuredResult[Quiz], str | None]:
         """Doğrulanmamış sınav ve doğrulama için kullanılacak bağlam (genel modda None).
 
@@ -267,6 +283,7 @@ class StudyService:
             return generate_general_quiz(self._client, topic, count=count), None
         return topic_quiz_with_context(self._client, self._retriever, topic, count=count)
 
+    @routed("dogrulama")
     def check_quiz(self, result: StructuredResult[Quiz], context: str | None) -> StructuredResult[Quiz]:
         """Doğrulama çağrısı (``features.verify``); başarısız olursa ``verified=False`` döner."""
         return verify(self._client, result, context)
@@ -285,22 +302,26 @@ class StudyService:
         """Bütün çözümlerden konu konu başarı; en zayıf konu en üstte."""
         return weak_topics([i.payload for i in repo.list_items() if i.kind == "attempt"])
 
+    @routed("kart")
     def flashcards(self, topic: str = "", count: int = 12) -> StructuredResult[FlashcardSet]:
         """Bilgi kartı destesi."""
         if self.mode == "general":
             return general_flashcards(self._client, topic, count=count)
         return generate_flashcards(self._client, self._retriever, topic, count=count)
 
+    @routed("cornell")
     def cornell(self, topic: str = "") -> StructuredResult[CornellNote]:
         """Cornell notu (ipucu | not | özet). Belge yoksa konu adından, kaynaksız."""
         retriever = None if self.mode == "general" else self._retriever
         return generate_cornell(self._client, retriever, topic)
 
+    @routed("harita")
     def mind_map(self, topic: str = "") -> StructuredResult[MindMap]:
         """Zihin haritası (merkez → ana dallar → kavramlar). Belge yoksa konu adından, kaynaksız."""
         retriever = None if self.mode == "general" else self._retriever
         return generate_mind_map(self._client, retriever, topic)
 
+    @routed("plan")
     def study_plan(
         self, repo: Repository, course: Course, exam: Exam, today: date,
         files: list[str] | None = None,
@@ -319,6 +340,7 @@ class StudyService:
         return result, schedule(result.value.topics, today, exam.exam_date)
 
     # İngilizce ve alev --------------------------------------------------------------------
+    @routed("ingilizce")
     def english_quiz(self, level: str, day: date) -> StructuredResult[Quiz]:
         """Günün 10 İngilizce sorusu."""
         return generate_english_quiz(self._client, level, day)

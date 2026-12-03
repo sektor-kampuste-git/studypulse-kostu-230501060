@@ -5,6 +5,8 @@ Kullanım (proje kökünden, .env ayarlıyken):
     python evals/run_evals.py A01 Q01    # yalnızca bu vakalar
     python evals/run_evals.py --hakem-yok  # LLM hakemi atla (yalnızca kural tabanlı kontroller)
     python evals/run_evals.py --esik=80    # geçme oranı %80'in altındaysa çıkış kodu 1 (CI için)
+    python evals/run_evals.py --saglayici=ana    # bütün vakalar yalnızca ana sağlayıcıda (yedeğe geçmeden)
+    python evals/run_evals.py --saglayici=yedek  # ... yalnızca yedek sağlayıcıda → saglayici_karsilastir.py
 
 Çıktılar:
     evals/sonuclar/<YYYY-MM-DD>.json  · her vakanın sonucu, token ve süre
@@ -31,8 +33,7 @@ from checks import _text_of, check  # noqa: E402
 from hakem import judge, judge_client  # noqa: E402
 
 from studypulse.config import Settings  # noqa: E402
-from studypulse.llm import FallbackClient  # noqa: E402
-from studypulse.llm.openai_compat import build_clients  # noqa: E402
+from studypulse.llm.openai_compat import build_clients, build_router  # noqa: E402
 from studypulse.rag import OpenAICompatibleEmbedder  # noqa: E402
 from studypulse.service import StudyService  # noqa: E402
 from studypulse.storage import InMemoryRepository  # noqa: E402
@@ -43,22 +44,31 @@ RESULTS = Path(__file__).with_name("sonuclar")
 
 
 class CountingClient:
-    """Model çağrılarındaki token sayılarını biriktirir (maliyet için)."""
+    """Model çağrılarındaki token sayılarını ve cevap veren modelleri biriktirir."""
 
     def __init__(self, inner) -> None:
         self.inner, self.tokens_in, self.tokens_out, self.calls = inner, 0, 0, 0
+        self.models: set[str] = set()
 
     def complete(self, messages, *, json_mode=False):
         response = self.inner.complete(messages, json_mode=json_mode)
         self.tokens_in += response.input_tokens
         self.tokens_out += response.output_tokens
         self.calls += 1
+        self.models.add(response.model)
         return response
 
 
-def build_service(settings: Settings) -> tuple[StudyService, CountingClient]:
-    clients = build_clients(settings)
-    counter = CountingClient(FallbackClient(clients))
+def build_service(settings: Settings, provider: str | None = None) -> tuple[StudyService, CountingClient]:
+    """``provider`` None ise uygulamadaki gibi (yönlendirme + yedek); "ana"/"yedek" ise yalnızca o."""
+    if provider is None:
+        inner = build_router(settings)
+    else:
+        clients = build_clients(settings)
+        if provider == "yedek" and len(clients) < 2:
+            raise SystemExit("--saglayici=yedek için LLM_FALLBACK_MODEL tanımlı olmalı")
+        inner = clients[0] if provider == "ana" else clients[1]
+    counter = CountingClient(inner)
     return StudyService(counter, OpenAICompatibleEmbedder(settings)), counter
 
 
@@ -90,6 +100,9 @@ def run_case(case: dict, service: StudyService, repo, docs: dict) -> dict:
 def main(selected: list[str]) -> int:
     use_judge = "--hakem-yok" not in selected
     threshold = next((float(s.split("=", 1)[1]) for s in selected if s.startswith("--esik=")), None)
+    provider = next((s.split("=", 1)[1] for s in selected if s.startswith("--saglayici=")), None)
+    if provider not in (None, "ana", "yedek"):
+        raise SystemExit("--saglayici ana ya da yedek olmalı")
     selected = [s for s in selected if not s.startswith("--")]
     load_dotenv(ROOT / ".env")
     settings = Settings.from_env()
@@ -98,7 +111,7 @@ def main(selected: list[str]) -> int:
     if selected:
         cases = [c for c in cases if c["id"] in selected]
 
-    service, counter = build_service(settings)
+    service, counter = build_service(settings, provider)
     repo = InMemoryRepository()
     files = sorted(CORPUS.glob("*.md"))
     service.add_documents(repo, [(f.name, f.read_bytes()) for f in files])
@@ -107,6 +120,7 @@ def main(selected: list[str]) -> int:
     rows = []
     for case in cases:
         before_in, before_out = counter.tokens_in, counter.tokens_out
+        counter.models = set()
         started = time.perf_counter()
         output, error = None, None
         try:
@@ -129,13 +143,15 @@ def main(selected: list[str]) -> int:
             "cikti_metni": text[:2000] if case.get("rubrik") else None,
             "sure_sn": round(time.perf_counter() - started, 1),
             "token_girdi": counter.tokens_in - before_in, "token_cikti": counter.tokens_out - before_out,
+            "modeller": sorted(counter.models),
         })
         print(f"{case['id']:4} {'GEÇTİ ' if not reasons else 'KALDI '} {'; '.join(reasons)}")
 
     passed = sum(r["gecti"] for r in rows)
     hard = [r for r in rows if r["zorlayici"]]
     summary = {
-        "tarih": date.today().isoformat(), "model": settings.llm_model,
+        "tarih": date.today().isoformat(), "saglayici": provider or "yönlendirme",
+        "model": settings.llm_fallback_model if provider == "yedek" else settings.llm_model,
         "yedek_model": settings.llm_fallback_model, "vaka": len(rows), "gecen": passed,
         "zorlayici": len(hard), "zorlayici_gecen": sum(r["gecti"] for r in hard),
         "model_cagrisi": counter.calls, "token_girdi": counter.tokens_in, "token_cikti": counter.tokens_out,
@@ -144,7 +160,7 @@ def main(selected: list[str]) -> int:
         "sonuclar": rows,
     }
     RESULTS.mkdir(exist_ok=True)
-    out = RESULTS / f"{summary['tarih']}.json"
+    out = RESULTS / (f"{summary['tarih']}_{provider}.json" if provider else f"{summary['tarih']}.json")
     out.write_text(json.dumps(summary, ensure_ascii=False, indent=2), encoding="utf-8")
 
     print("\n| Tarih | Model | Vaka | Geçen | Zorlayıcı geçen | Demo (5 girdi) | Hakem |\n|---|---|---|---|---|---|---|")

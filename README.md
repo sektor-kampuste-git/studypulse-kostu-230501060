@@ -124,6 +124,12 @@ Aynı kod yalnızca ayar dosyası değiştirilerek iki sağlayıcıda çalışı
 
 Tek ölçümdür; tekrarlanacak. Gemini ücretsiz katmanının yoğun saatte cevap vermemesi, yedeğin başka sağlayıcıda olmasının gerekçesidir.
 
+**Görev bazlı yönlendirme** ([`llm/routing.py`](src/studypulse/llm/routing.py)): her görev (özet, sınav, doğrulama, kart, Cornell, harita, asistan, plan, İngilizce) o işte daha iyi ölçülen sağlayıcıya gider; seçilen sağlayıcı meşgulse diğerine geçilir. Seçim tahminle değil ölçümle yapılır: aynı 41 vakalık eval iki sağlayıcıda ayrı ayrı koşulur (`run_evals.py --saglayici=ana` / `--saglayici=yedek`), [`evals/saglayici_karsilastir.py`](evals/saglayici_karsilastir.py) görev görev karşılaştırır (önce geçme oranı, denkse hız) ve `.env`'e yazılacak `LLM_ROUTES` değerini üretir. PDF araması (gömme) her zaman Gemini'dedir; Groq'ta gömme modeli yok.
+
+| Görev | Ana (Groq) geçen · ort. sn | Yedek (Gemini) geçen · ort. sn | Seçim |
+|---|---|---|---|
+| _(karşılaştırma koşusu bekleniyor)_ | | | |
+
 ## Maliyet
 
 `python scripts/maliyet_hesapla.py` (eval sonucu verilirse ölçülen tokenlarla). Fiyat: `gemini-3.1-flash-lite` girdi $0,25 / çıktı $1,50 (1M token başına, ücretli katman). Ücretsiz katmanda gerçek ödeme $0.
