@@ -1,4 +1,7 @@
-"""StudyPulse arayüzü: Derslerim (ana sayfa) ve Ders içi (Kaynaklar · Sohbet · Stüdyo).
+"""StudyPulse arayüzü (E yerleşimi).
+
+Sol panel: ders seçimi, ÇALIŞ menüsü ve en altta İngilizce alevi.
+Orta: seçilen araç. Sağ panel: ders programı ve sınav takvimi (her zaman görünür).
 
 Bu dosya yalnızca ekranı çizer; iş mantığı ``studypulse.service.StudyService``,
 veri erişimi ``studypulse.storage`` içindedir. Çalıştırmak için: ``streamlit run app.py``
@@ -6,7 +9,7 @@ veri erişimi ``studypulse.storage`` içindedir. Çalıştırmak için: ``stream
 
 import html
 import sys
-from datetime import timedelta
+from datetime import time, timedelta
 from pathlib import Path
 
 import streamlit as st
@@ -18,34 +21,44 @@ sys.path.insert(0, str(ROOT))
 
 from studypulse.auth import AuthError, AuthService  # noqa: E402
 from studypulse.config import ConfigError, Settings  # noqa: E402
-from studypulse.features.daily import FlameState, recent_accuracy  # noqa: E402
+from studypulse.features.english import LEVELS  # noqa: E402
 from studypulse.features.export import summary_to_pdf  # noqa: E402
 from studypulse.features.summary import NotEnoughContextError  # noqa: E402
 from studypulse.llm import StructuredOutputError  # noqa: E402
 from studypulse.llm.openai_compat import OpenAICompatibleClient  # noqa: E402
 from studypulse.rag import OpenAICompatibleEmbedder  # noqa: E402
-from studypulse.schemas import Quiz, Summary  # noqa: E402
+from studypulse.schemas import GeneralAnswer, Quiz, Summary  # noqa: E402
 from studypulse.service import StudyService  # noqa: E402
-from studypulse.storage import Answer, InMemoryRepository, today_tr  # noqa: E402
+from studypulse.storage import EXAM_KINDS, WEEKDAYS, InMemoryRepository, today_tr  # noqa: E402
 from studypulse.storage.supabase_repo import SupabaseRepository  # noqa: E402
 from ui.components import (  # noqa: E402
     CSS,
-    course_card_html,
+    course_color,
     quiz_stepper,
     render_brand,
     render_chat,
+    render_class,
+    render_english_box,
+    render_exam,
     render_flashcards,
     render_plan,
     render_results,
     render_summary,
-    render_today_header,
 )
 
 load_dotenv()
-st.set_page_config(page_title="StudyPulse", layout="wide", initial_sidebar_state="collapsed")
+st.set_page_config(page_title="StudyPulse", layout="wide", initial_sidebar_state="expanded")
 st.markdown(CSS, unsafe_allow_html=True)
 ss = st.session_state
 MODEL_ERRORS = (StructuredOutputError, NotEnoughContextError, ValueError)
+MODES = {"Notlarım": "notes", "Metin yapıştır": "paste", "Genel bilgi": "general"}
+PAGES = [
+    ("home", "Ana sayfa"), ("chat", "Sohbet"), ("summary", "Özet hazırla"),
+    ("quiz", "Test hazırla"), ("cards", "Bilgi kartları"), ("plan", "Çalışma planı"),
+    ("sources", "Kaynaklarım"),
+]
+MONTHS = ("Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos",
+          "Eylül", "Ekim", "Kasım", "Aralık")
 
 
 # --- Oturum nesneleri ------------------------------------------------------------
@@ -86,9 +99,10 @@ else:
     repo = None
 
 
-def go(view: str, course_id: str | None = None, studio: str = "chat") -> None:
-    """Sayfa değiştirir."""
-    ss.view, ss.course_id, ss.studio = view, course_id, studio
+def go(page: str, **extra) -> None:
+    """Orta alandaki sayfayı değiştirir."""
+    ss.page = page
+    ss.update(extra)
     st.rerun()
 
 
@@ -101,34 +115,17 @@ def flash_messages() -> None:
             st.warning(warning)
 
 
-# --- Üst çubuk --------------------------------------------------------------------
-brand_col, _, account_col = st.columns([3, 5, 1.6], vertical_alignment="center")
-with brand_col:
-    render_brand()
-with account_col:
-    if auth and auth.user:
-        with st.popover("Hesap"):
-            st.caption(auth.user.email)
-            if st.button("Çıkış yap"):
-                auth.sign_out()
-                ss.clear()
-                st.rerun()
-    elif ss.get("guest"):
-        if st.button("Girişsiz moddan çık"):
-            ss.clear()
-            st.rerun()
-
-
 # --- Giriş sayfası ----------------------------------------------------------------
 def landing() -> None:
     """Giriş yapılmamışken: kısa tanıtım, giriş formu ve girişsiz deneme."""
+    render_brand()
     left, right = st.columns([1.3, 1], gap="large")
     with left:
         st.markdown(
-            '<div class="sp-h1">Notlarından çalış, sınava kadar alevi söndürme.</div>'
-            '<div class="sp-sub">PDF ders notlarını yükle; sayfa kaynaklı özet, sohbet, kısa sınav, '
-            "bilgi kartları ve sınav tarihine göre çalışma planı al. Her gün 10 soruluk testle "
-            "serini koru.</div>",
+            '<div class="sp-h1">Notlarından çalış, programın ve sınavların hep önünde.</div>'
+            '<div class="sp-small">PDF ders notlarını yükle ya da sadece bir konu yaz; sayfa kaynaklı '
+            "özet, sohbet, test, bilgi kartları ve sınav tarihine göre çalışma planı al. Her gün "
+            "10 İngilizce soruyla serini koru.</div>",
             unsafe_allow_html=True,
         )
     with right, st.container(border=True):
@@ -152,294 +149,370 @@ def landing() -> None:
         st.caption("Girişsiz modda her şey bu sekmede kalır; sayfa yenilenince silinir.")
 
 
-# --- Derslerim (ana sayfa) ----------------------------------------------------------
-def new_course_form() -> None:
-    """Yeni ders: ad, sınav tarihi, notlar → soru bankası."""
-    with st.form("new_course_form", clear_on_submit=True):
-        name = st.text_input("Ders adı", max_chars=80)
-        exam = st.date_input(
-            "Sınav tarihi",
-            value=today + timedelta(days=7),
-            min_value=today + timedelta(days=1),
-            format="DD.MM.YYYY",
+if repo is None:
+    landing()
+    st.stop()
+
+
+courses = repo.list_courses()
+course_names = {c.id: c.name for c in courses}
+course_index = {c.id: i for i, c in enumerate(courses)}
+streak = service.streak(repo, today)
+
+
+# --- Sol panel ---------------------------------------------------------------------
+with st.sidebar:
+    render_brand()
+    st.markdown('<div class="sp-label">DERS</div>', unsafe_allow_html=True)
+    course = None
+    if "pending_course" in ss:  # yeni eklenen ders: seçim kutusu oluşturulmadan önce seç
+        ss.course_sel = ss.pop("pending_course")
+    if courses:
+        course = st.selectbox(
+            "Ders", courses, format_func=lambda c: c.name, label_visibility="collapsed", key="course_sel"
         )
-        files = st.file_uploader(
-            "Ders notları (PDF/TXT/MD)", type=["pdf", "txt", "md"], accept_multiple_files=True
-        )
-        st.caption("Notlardan bir kez 30 soruluk banka üretilir (yaklaşık 1 dakika).")
-        if st.form_submit_button("Dersi oluştur", type="primary"):
+    else:
+        st.caption("Henüz ders yok.")
+    with st.popover("+ Ders ekle", width="stretch"):
+        with st.form("new_course_form", clear_on_submit=True):
+            name = st.text_input("Ders adı", max_chars=80, placeholder="ör. Fizik II")
+            files = st.file_uploader(
+                "Notlar (isteğe bağlı: PDF/TXT/MD)", type=["pdf", "txt", "md"], accept_multiple_files=True
+            )
+            if st.form_submit_button("Dersi oluştur", type="primary"):
+                try:
+                    new_course = repo.create_course(name)
+                    errors = []
+                    if files:
+                        with st.spinner("Notlar işleniyor..."):
+                            report = service.add_sources(
+                                repo, new_course, [(f.name, f.getvalue()) for f in files]
+                            )
+                        errors = report.errors
+                    ss.flash = (f"{new_course.name} eklendi.", errors)
+                    ss.pending_course = new_course
+                    go("sources" if not files else "home")
+                except ValueError as err:
+                    st.error(str(err))
+
+    st.markdown('<div class="sp-label">ÇALIŞ</div>', unsafe_allow_html=True)
+    current = ss.get("page", "home")
+    for key, label in PAGES:
+        prefix = "navon" if current == key else "nav"
+        with st.container(key=f"{prefix}_{key}"):
+            if st.button(label, key=f"navbtn-{key}", width="stretch"):
+                go(key)
+
+    render_english_box(streak, today)
+    ss.setdefault("eng_level", "B1")
+    level = st.selectbox("Seviye", LEVELS, key="eng_level")
+    with st.container(key="engbtn"):
+        label = "Bugünün sonucu" if streak.done_today else f"Bugünün 10 sorusu · {level}"
+        if st.button(label, key="eng-open", width="stretch"):
+            go("english")
+
+    st.divider()
+    if auth and auth.user:
+        st.caption(auth.user.email)
+        if st.button("Çıkış yap"):
+            auth.sign_out()
+            ss.clear()
+            st.rerun()
+    elif st.button("Girişsiz moddan çık"):
+        ss.clear()
+        st.rerun()
+
+
+# --- Kaynak modu ---------------------------------------------------------------------
+def selected_files(c) -> list[str] | None:
+    """Kaynaklarım sayfasında işaretli dosyalar (hiç ayarlanmadıysa hepsi)."""
+    return ss.get(f"sel-{c.id}")
+
+
+def source_bar(allow_general: bool = True) -> bool:
+    """Notlarım / Metin yapıştır / Genel bilgi seçimi; seçilen modu hizmete uygular.
+
+    Returns:
+        Araç çalışmaya hazırsa True.
+    """
+    options = list(MODES) if allow_general else ["Notlarım", "Metin yapıştır"]
+    if ss.get("src_mode") not in options:
+        ss.src_mode = options[0]
+    label = f"Notlarım ({course.name})" if course else "Notlarım"
+    mode = st.radio(
+        "Kaynak", options, horizontal=True, key="src_mode",
+        format_func=lambda m: label if m == "Notlarım" else m,
+    )
+    if mode == "Notlarım":
+        if course is None:
+            st.info("Önce sol panelden bir ders ekle ya da **Genel bilgi** / **Metin yapıştır** seç.")
+            return False
+        sources = repo.list_sources(course.id)
+        if not sources:
+            st.info(f"{course.name} dersinde kaynak yok. **Kaynaklarım**'dan PDF ekle.")
+            return False
+        service.use_notes(repo, course, selected_files(course))
+        return True
+    if mode == "Metin yapıştır":
+        text = st.text_area("Metni yapıştır", height=140, key="paste_text",
+                            placeholder="Ders notundan, kitaptan ya da bir sayfadan kopyaladığın metin")
+        if st.button("Bu metni kullan"):
             try:
-                with st.spinner("Notlar okunuyor, soru bankası hazırlanıyor..."):
-                    report = service.create_course(
-                        repo, name, exam, [(f.name, f.getvalue()) for f in files or []], today
-                    )
-                ss.flash = (
-                    f"{report.course.name}: {report.questions} soru hazır ({report.tokens} token).",
-                    report.index.errors + report.errors,
-                )
-                go("course", report.course.id)
+                n = service.use_paste(text)
+                ss.paste_ready = True
+                st.success(f"Metin hazır ({n} bölüm). Cevaplar bu metne dayanacak.")
             except ValueError as err:
-                st.error(str(err))
-
-
-def home() -> None:
-    """Ders kartları: sınav tarihi, kaynak sayısı ve seri."""
-    courses = repo.list_courses()
-    statuses = {c.id: service.flame(repo, c, today) for c in courses}
-    waiting = sum(s.state in (FlameState.WAITING, FlameState.OUT) for s in statuses.values())
-    title_col, button_col = st.columns([4, 1.4], vertical_alignment="bottom")
-    title_col.markdown(
-        '<div class="sp-h1">Derslerim</div><div class="sp-sub">Yaklaşan sınava göre sıralı'
-        + (f" · bugün {waiting} dersin testi bekliyor" if waiting else "")
-        + "</div>",
+                st.warning(str(err))
+        return bool(ss.get("paste_ready")) and service.use_pasted()
+    service.use_general()
+    st.markdown(
+        '<div class="sp-warn">Genel bilgi: cevaplar notlarından değil modelden gelir ve '
+        '"Genel bilgi · kontrol et" etiketiyle gösterilir. Model hata yapabilir.</div>',
         unsafe_allow_html=True,
     )
-    with button_col, st.popover("Yeni ders"):
-        new_course_form()
-    flash_messages()
-
-    if not courses:
-        st.info("Henüz dersin yok. **Yeni ders** ile ders adı, sınav tarihi ve notlarını ekle.")
-        return
-    cols = st.columns(4)
-    for i, course in enumerate(courses):
-        status = statuses[course.id]
-        sources = repo.list_sources(course.id)
-        meta = (
-            f"Sınav {course.exam_date:%d.%m} · {len(sources)} kaynak · "
-            f"{max(status.days_left, 0)} gün kaldı"
-        )
-        with cols[i % 4], st.container(border=True):
-            st.markdown(course_card_html(i, course.name, status.streak, meta), unsafe_allow_html=True)
-            if st.button("Dersi aç", key=f"open-{course.id}", width="stretch"):
-                go("course", course.id)
+    return True
 
 
-# --- Ders içi: Kaynaklar · Orta alan · Stüdyo -----------------------------------------
-def sources_panel(course) -> list[str]:
-    """Kaynak listesi (seç / ekle / sil); seçili dosya adlarını döndürür."""
-    st.markdown('<div class="sp-panel-title">Kaynaklar</div>', unsafe_allow_html=True)
-    with st.popover("+ Kaynak ekle"):
-        files = st.file_uploader(
-            "PDF, TXT veya MD", type=["pdf", "txt", "md"], accept_multiple_files=True,
-            key=f"add-{course.id}",
-        )
-        if files and st.button("Ekle", type="primary", key=f"add-btn-{course.id}"):
-            with st.spinner("Kaynak işleniyor..."):
-                report = service.add_sources(repo, course, [(f.name, f.getvalue()) for f in files])
-            ss.flash = (f"{report.chunks} bölüm eklendi.", report.errors)
-            st.rerun()
-    sources = repo.list_sources(course.id)
-    if not sources:
-        st.caption("Bu derste kaynak yok. Yukarıdan PDF ekle.")
-    selected = []
-    for s in sources:
-        box, trash = st.columns([5, 1], vertical_alignment="center")
-        if box.checkbox(f"{s.file} · {s.pages} sf.", value=True, key=f"src-{course.id}-{s.file}"):
-            selected.append(s.file)
-        with trash, st.popover("✕", help="Kaynağı sil"):
-            st.write(f"**{s.file}** ve bütün parçaları silinecek. Bu geri alınamaz.")
-            if st.button("Evet, sil", key=f"del-{course.id}-{s.file}", type="primary"):
-                repo.delete_source(course.id, s.file)
-                st.rerun()
-    st.caption("Cevaplar yalnızca işaretli kaynaklardan gelir. Kişisel veri içeren dosya yükleme.")
-    return selected
+def save(kind: str, title: str, payload: dict):
+    """Dersi seçiliyse çalışmayı kaydeder (genel bilgi modunda ders yoksa kaydetmez)."""
+    if course is None:
+        return None
+    return repo.save_item(course.id, kind, title, payload)
 
 
-def studio_panel(course, status) -> None:
-    """Günün testi, araçlar ve kaydedilen çalışmalar."""
-    st.markdown('<div class="sp-panel-title">Stüdyo</div>', unsafe_allow_html=True)
-    label = "Günün testi · tamamlandı" if status.completed_today else "Günün testi · alevi yak"
-    if st.button(label, key="studio-daily", type="primary", width="stretch"):
-        go("course", course.id, "daily")
-    left, right = st.columns(2)
-    for col, key, text in [
-        (left, "summary", "Özet"),
-        (right, "quiz", "Kısa sınav"),
-        (left, "cards", "Bilgi kartları"),
-        (right, "plan", "Çalışma planı"),
-    ]:
-        if col.button(text, key=f"studio-{key}", width="stretch"):
-            go("course", course.id, key)
-    if ss.get("studio", "chat") != "chat" and st.button("Sohbete dön", width="stretch"):
-        go("course", course.id, "chat")
-    items = repo.list_items(course.id)
-    if items:
-        st.markdown(
-            '<div class="sp-small" style="margin-top:14px;font-weight:700">KAYDEDİLENLER</div>',
+# --- Sayfalar -------------------------------------------------------------------------
+def page_home() -> None:
+    st.markdown(
+        f'<div class="sp-date">{WEEKDAYS[today.weekday()]}, {today.day} {MONTHS[today.month - 1]}</div>'
+        '<div class="sp-h1">Merhaba, ne çalışıyoruz?</div>',
+        unsafe_allow_html=True,
+    )
+    with st.container(border=True):
+        with st.form("home_ask", clear_on_submit=True, border=False):
+            ask_col, btn_col = st.columns([5, 1], vertical_alignment="bottom")
+            question = ask_col.text_input("Konu ya da soru yaz", placeholder="Konu ya da soru yaz: ör. Lenz yasası")
+            if btn_col.form_submit_button("Başla", type="primary") and question.strip():
+                go("chat", pending_question=question)
+        st.caption("Sohbette kaynağı seçebilirsin: Notlarım · Metin yapıştır · Genel bilgi")
+
+    upcoming = [e for e in repo.list_exams() if e.exam_date >= today]
+    todays = [s for s in repo.list_schedule() if s.weekday == today.weekday()]
+    cols = st.columns(3)
+    cards = [
+        ("YAKLAŞAN SINAV",
+         f"{course_names.get(upcoming[0].course_id, '?')} · {upcoming[0].kind}" if upcoming else "Sınav yok",
+         f"{(upcoming[0].exam_date - today).days} gün kaldı" if upcoming else "Sağ panelden ekleyebilirsin"),
+        ("BUGÜNKÜ DERSLER", f"{len(todays)} ders",
+         ", ".join(course_names.get(s.course_id, "?") for s in todays[:2]) or "Bugün ders yok"),
+        ("İNGİLİZCE", f"{streak.days} gün seri",
+         "Bugün tamam" if streak.done_today else "Bugünün 10 sorusu seni bekliyor"),
+    ]
+    for col, (k, v, s) in zip(cols, cards):
+        col.markdown(
+            f'<div class="sp-card"><div class="k">{k}</div><div class="v">{html.escape(v)}</div>'
+            f'<div class="sp-small">{html.escape(s)}</div></div>',
             unsafe_allow_html=True,
         )
-        for item in items[:10]:
-            if st.button(item.title, key=f"item-{item.id}", width="stretch"):
-                go("course", course.id, f"saved:{item.id}")
+    st.markdown('<div class="sp-panel" style="margin-top:18px">Son çalışmaların</div>', unsafe_allow_html=True)
+    items = repo.list_items()
+    if not items:
+        st.caption("Henüz kayıtlı çalışma yok. Soldan bir araç seç: özet, test ya da bilgi kartları.")
+    for item in items[:6]:
+        label = f"{item.title} · {course_names.get(item.course_id, '')}"
+        if st.button(label, key=f"recent-{item.id}", width="stretch"):
+            go("saved", saved_id=item.id)
 
 
-def chat_view(course) -> None:
-    """Notlara soru sor; cevaplar sayfa kaynaklı."""
-    st.markdown(
-        '<div class="sp-panel-title">Sohbet</div>'
-        '<div class="sp-small">Cevaplar notlarının dışına çıkmaz.</div>',
-        unsafe_allow_html=True,
-    )
-    history = ss.setdefault(f"chat-{course.id}", [])
-    if not history:
-        st.caption('Örnek: "Lenz yasası neden eksi işaretiyle gösteriliyor?"')
+def page_chat() -> None:
+    st.markdown('<div class="sp-panel">Sohbet</div>', unsafe_allow_html=True)
+    ready = source_bar()
+    history = ss.setdefault("chat_history", [])
     render_chat(history)
-    with st.form(f"ask-{course.id}", clear_on_submit=True):
-        question = st.text_input(
-            "Notlarına bir soru sor", max_chars=500, label_visibility="collapsed",
-            placeholder="Notlarına bir soru sor…",
-        )
+    question = ss.pop("pending_question", None)
+    with st.form("ask_form", clear_on_submit=True):
+        typed = st.text_input("Soru", max_chars=500, label_visibility="collapsed",
+                              placeholder="Bir soru sor…")
         if st.form_submit_button("Sor", type="primary"):
-            try:
-                with st.spinner("Notlarda aranıyor..."):
-                    result, _ = service.ask(question)
-                if result is None:
-                    history.append(
-                        {"q": question, "a": "Yüklediğin notlarda bu soruyla ilgili bir bölüm bulamadım."}
-                    )
-                else:
-                    a = result.value
-                    history.append(
-                        {
-                            "q": question,
-                            "a": a.answer,
-                            "explanation": a.explanation,
-                            "sources": [s.model_dump() for s in a.sources],
-                        }
-                    )
-                st.rerun()
-            except MODEL_ERRORS as err:
-                st.warning(str(err) or "Cevap üretilemedi, tekrar dene.")
-
-
-def daily_view(course, status) -> None:
-    """İstatistikler, gün şeridi ve günün 10 sorusu."""
-    results = repo.list_daily_results(course.id)
-    render_today_header(
-        status, course.streak_start, course.exam_date, {r.day for r in results}, today,
-        recent_accuracy(results),
-    )
-    key = f"daily_{course.id}_{today}"
-    if f"{key}_questions" not in ss:
-        ss[f"{key}_questions"] = service.daily_questions(repo, course)
-    daily = ss[f"{key}_questions"]
-    if not daily:
-        st.warning("Bu dersin soru bankası boş.")
-    elif f"{key}_saved" in ss:
-        correct = render_results([s.question for s in daily], ss[f"{key}_saved"])
-        st.markdown(f"**{correct}/{len(daily)} doğru.** Yanlışların yarın tekrar gelecek.")
-    else:
-        choices = quiz_stepper(key, "Günün testi", [s.question for s in daily])
-        if choices is not None:
-            answers = [Answer(s.id, c, c == s.question.correct_index) for s, c in zip(daily, choices)]
-            service.submit_daily(repo, course, answers, today)
-            ss[f"{key}_saved"] = choices
+            question = typed
+    if question and question.strip():
+        if not ready:
+            st.warning("Önce kaynağı hazırla.")
+            return
+        try:
+            with st.spinner("Cevap hazırlanıyor..."):
+                result, _ = service.ask(question)
+            if result is None:
+                history.append({"q": question, "a": "Seçili kaynaklarda bu soruyla ilgili bir bölüm bulamadım. "
+                                                    "İstersen kaynağı **Genel bilgi** yap."})
+            elif isinstance(result.value, GeneralAnswer):
+                a = result.value
+                note = "" if a.confident else " (Model bu cevaptan emin değil.)"
+                history.append({"q": question, "a": a.answer + note, "explanation": a.explanation,
+                                "general": True})
+            else:
+                a = result.value
+                history.append({"q": question, "a": a.answer, "explanation": a.explanation,
+                                "sources": [s.model_dump() for s in a.sources]})
             st.rerun()
+        except MODEL_ERRORS as err:
+            st.warning(str(err) or "Cevap üretilemedi, tekrar dene.")
 
 
-def summary_view(course) -> None:
-    """Konuya göre özet; üretilen özet kaydedilir."""
-    st.markdown('<div class="sp-panel-title">Özet</div>', unsafe_allow_html=True)
+def page_summary() -> None:
+    st.markdown('<div class="sp-panel">Özet hazırla</div>', unsafe_allow_html=True)
+    st.caption("Özet her zaman kaynağa dayanır; genel bilgi modu yoktur.")
+    if not source_bar(allow_general=False):
+        return
     topic = st.text_input("Konu (boş = bütün seçili kaynaklar)", placeholder="ör. indüksiyon")
     if st.button("Özet çıkar", type="primary"):
         try:
             with st.spinner("Özet hazırlanıyor..."):
                 result, _ = service.summarize(topic)
-            item = repo.save_item(
-                course.id, "summary", f"Özet: {result.value.title}", result.value.model_dump(mode="json")
-            )
-            go("course", course.id, f"saved:{item.id}")
+            ss.last_summary = result.value
+            save("summary", f"Özet: {result.value.title}", result.value.model_dump(mode="json"))
         except MODEL_ERRORS as err:
             st.warning(str(err) or "Özet üretilemedi, tekrar dene.")
+    if "last_summary" in ss:
+        with st.container(border=True):
+            render_summary(ss.last_summary)
+        st.download_button("PDF olarak indir", data=summary_to_pdf(ss.last_summary),
+                           file_name="studypulse-ozet.pdf", mime="application/pdf")
 
 
-def quiz_view(course) -> None:
-    """Konuya göre 10 soruluk sınav; sonuç kaydedilir."""
-    st.markdown('<div class="sp-panel-title">Kısa sınav</div>', unsafe_allow_html=True)
-    topic = st.text_input(
-        "Hangi konudan sorulsun? (boş = bütün seçili kaynaklar)", placeholder="ör. Faraday yasası"
-    )
-    if st.button("10 soruluk sınav hazırla", type="primary"):
+def page_quiz() -> None:
+    st.markdown('<div class="sp-panel">Test hazırla</div>', unsafe_allow_html=True)
+    ready = source_bar()
+    topic = st.text_input("Konu", placeholder="ör. Faraday yasası (notlarda boş bırakılabilir)")
+    if st.button("10 soruluk test hazırla", type="primary", disabled=not ready):
         try:
             with st.spinner("Sorular hazırlanıyor..."):
-                ss.topic_quiz = (service.topic_quiz(topic).value, topic or "bütün notlar")
-            ss.topic_quiz_n = ss.get("topic_quiz_n", 0) + 1
+                ss.quiz = (service.quiz(topic).value, topic.strip() or "bütün notlar")
+            ss.quiz_n = ss.get("quiz_n", 0) + 1
         except MODEL_ERRORS as err:
             st.warning(str(err) or "Sorular üretilemedi, tekrar dene.")
-    if "topic_quiz" in ss:
-        quiz, topic_name = ss.topic_quiz
-        name = f"topic_{ss.topic_quiz_n}"
-        choices = quiz_stepper(name, "Kısa sınav", quiz.questions)
+    if "quiz" in ss:
+        quiz, topic_name = ss.quiz
+        name = f"quiz_{ss.quiz_n}"
+        choices = quiz_stepper(name, "Test", quiz.questions)
         if choices is not None:
             correct = render_results(quiz.questions, choices)
             st.markdown(f"**{correct}/{len(quiz.questions)} doğru.**")
             if not ss.get(f"{name}_stored"):
-                repo.save_item(
-                    course.id, "quiz", f"Kısa sınav: {topic_name} · {correct}/{len(quiz.questions)}",
-                    {"quiz": quiz.model_dump(mode="json"), "choices": choices},
-                )
+                save("quiz", f"Test: {topic_name} · {correct}/{len(quiz.questions)}",
+                     {"quiz": quiz.model_dump(mode="json"), "choices": choices})
                 ss[f"{name}_stored"] = True
 
 
-def cards_view(course) -> None:
-    """Bilgi kartı destesi üretir ve kaydeder."""
-    st.markdown('<div class="sp-panel-title">Bilgi kartları</div>', unsafe_allow_html=True)
-    topic = st.text_input("Konu (boş = temel kavramlar)", placeholder="ör. Lenz yasası")
-    if st.button("Kartları hazırla", type="primary"):
+def page_cards() -> None:
+    st.markdown('<div class="sp-panel">Bilgi kartları</div>', unsafe_allow_html=True)
+    ready = source_bar()
+    topic = st.text_input("Konu", placeholder="ör. Lenz yasası (notlarda boş bırakılabilir)")
+    if st.button("Kartları hazırla", type="primary", disabled=not ready):
         try:
             with st.spinner("Kartlar hazırlanıyor..."):
                 deck = service.flashcards(topic).value
-            item = repo.save_item(
-                course.id, "flashcards", f"Bilgi kartları: {deck.topic} · {len(deck.cards)}",
-                deck.model_dump(mode="json"),
-            )
-            go("course", course.id, f"saved:{item.id}")
+            ss.deck = deck.model_dump(mode="json")
+            ss.deck_n = ss.get("deck_n", 0) + 1
+            save("flashcards", f"Bilgi kartları: {deck.topic} · {len(deck.cards)}", ss.deck)
         except MODEL_ERRORS as err:
             st.warning(str(err) or "Kartlar üretilemedi, tekrar dene.")
+    if "deck" in ss:
+        render_flashcards(f"deck_{ss.deck_n}", ss.deck["cards"])
 
 
-def plan_view(course) -> None:
-    """Sınav tarihine göre gün gün plan."""
-    st.markdown(
-        f'<div class="sp-panel-title">Çalışma planı</div><div class="sp-small">Bugünden sınava '
-        f"({course.exam_date:%d.%m}) kadar konular günlere dağıtılır; son gün genel tekrar.</div>",
-        unsafe_allow_html=True,
-    )
+def page_plan() -> None:
+    st.markdown('<div class="sp-panel">Çalışma planı</div>', unsafe_allow_html=True)
+    if course is None:
+        st.info("Plan için sol panelden bir ders seç.")
+        return
+    exams = [e for e in repo.list_exams() if e.course_id == course.id and e.exam_date > today]
+    if not exams:
+        st.info(f"{course.name} için ileri tarihli sınav yok. Sağ paneldeki **Sınav takvimi**'nden ekle.")
+        return
+    exam = st.selectbox("Hangi sınav için?", exams, format_func=lambda e: f"{e.kind} · {e.exam_date:%d.%m.%Y}")
+    st.caption("Konuları model notlarından çıkarır, günlere kod dağıtır; sınavdan önceki son gün genel tekrar.")
     if st.button("Planı oluştur", type="primary"):
         try:
             with st.spinner("Konular çıkarılıyor..."):
-                _, days = service.study_plan(repo, course, today)
-            payload = {
-                "days": [
-                    {
-                        "day": d.day.isoformat(),
-                        "review": d.review,
-                        "topics": [t.model_dump(mode="json") for t in d.topics],
-                    }
-                    for d in days
-                ]
-            }
-            item = repo.save_item(course.id, "plan", f"Çalışma planı · {today:%d.%m}", payload)
-            go("course", course.id, f"saved:{item.id}")
+                _, days = service.study_plan(repo, course, exam, today)
+            payload = {"days": [{"day": d.day.isoformat(), "review": d.review,
+                                 "topics": [t.model_dump(mode="json") for t in d.topics]} for d in days]}
+            item = save("plan", f"Plan: {exam.kind} {exam.exam_date:%d.%m}", payload)
+            go("saved", saved_id=item.id)
         except MODEL_ERRORS as err:
             st.warning(str(err) or "Plan üretilemedi, tekrar dene.")
 
 
-def saved_view(course, item_id: str) -> None:
-    """Kaydedilmiş bir çalışmayı türüne göre gösterir."""
-    item = next((i for i in repo.list_items(course.id) if i.id == item_id), None)
+def page_sources() -> None:
+    st.markdown('<div class="sp-panel">Kaynaklarım</div>', unsafe_allow_html=True)
+    if course is None:
+        st.info("Önce sol panelden **+ Ders ekle**.")
+        return
+    st.caption(f"{course.name} · Sohbet, özet ve test yalnızca işaretli kaynakları kullanır. "
+               "PDF'in kendisi saklanmaz; yalnızca metin parçaları ve vektörleri saklanır.")
+    files = st.file_uploader("PDF, TXT veya MD ekle (en fazla 10 MB)", type=["pdf", "txt", "md"],
+                             accept_multiple_files=True, key=f"up-{course.id}")
+    if files and st.button("Ekle", type="primary"):
+        with st.spinner("Kaynak işleniyor..."):
+            report = service.add_sources(repo, course, [(f.name, f.getvalue()) for f in files])
+        ss.flash = (f"{report.chunks} bölüm eklendi.", report.errors)
+        st.rerun()
+    sources = repo.list_sources(course.id)
+    if not sources:
+        st.info("Bu derste kaynak yok.")
+        return
+    chosen = []
+    for s in sources:
+        box, trash = st.columns([6, 1], vertical_alignment="center")
+        if box.checkbox(f"{s.file} · {s.pages} sayfa", value=True, key=f"src-{course.id}-{s.file}"):
+            chosen.append(s.file)
+        with trash, st.popover("Sil"):
+            st.write(f"**{s.file}** ve bütün parçaları silinecek. Bu geri alınamaz.")
+            if st.button("Evet, sil", key=f"del-{course.id}-{s.file}", type="primary"):
+                repo.delete_source(course.id, s.file)
+                st.rerun()
+    ss[f"sel-{course.id}"] = chosen
+
+
+def page_english() -> None:
+    level = ss.get("eng_level", "B1")
+    st.markdown(f'<div class="sp-panel">Günlük İngilizce · {level}</div>', unsafe_allow_html=True)
+    st.caption("10 soru: 4 kelime, 4 dil bilgisi, 2 kısa okuma. Bitirince alevin yanar. "
+               "Sorular modelin genel bilgisinden gelir; açıklamalar Türkçe.")
+    key = f"eng_{today}_{level}"
+    if key not in ss:
+        if st.button("Soruları hazırla", type="primary"):
+            try:
+                with st.spinner("Sorular hazırlanıyor..."):
+                    ss[key] = service.english_quiz(level, today).value
+                st.rerun()
+            except MODEL_ERRORS as err:
+                st.warning(str(err) or "Sorular üretilemedi, tekrar dene.")
+        return
+    quiz = ss[key]
+    choices = quiz_stepper(f"{key}_run", "English", quiz.questions)
+    if choices is not None:
+        if not ss.get(f"{key}_saved"):
+            service.submit_english(repo, today, level, quiz, choices)
+            ss[f"{key}_saved"] = True
+            st.rerun()  # alev sol panelde hemen yansısın
+        correct = render_results(quiz.questions, choices)
+        st.markdown(f"**{correct}/{len(quiz.questions)} doğru.** Alevin bugün için yandı.")
+
+
+def page_saved() -> None:
+    item = next((i for i in repo.list_items() if i.id == ss.get("saved_id")), None)
     if item is None:
         st.info("Kayıt bulunamadı.")
         return
-    st.markdown(f'<div class="sp-panel-title">{html.escape(item.title)}</div>', unsafe_allow_html=True)
+    st.markdown(f'<div class="sp-panel">{html.escape(item.title)}</div>'
+                f'<div class="sp-small">{html.escape(course_names.get(item.course_id, ""))}</div>',
+                unsafe_allow_html=True)
     if item.kind == "summary":
         summary = Summary.model_validate(item.payload)
         render_summary(summary)
-        st.download_button(
-            "PDF olarak indir", data=summary_to_pdf(summary),
-            file_name="studypulse-ozet.pdf", mime="application/pdf",
-        )
+        st.download_button("PDF olarak indir", data=summary_to_pdf(summary),
+                           file_name="studypulse-ozet.pdf", mime="application/pdf")
     elif item.kind == "flashcards":
         render_flashcards(f"cards-{item.id}", item.payload["cards"])
     elif item.kind == "plan":
@@ -449,55 +522,83 @@ def saved_view(course, item_id: str) -> None:
         render_results(quiz.questions, item.payload["choices"])
 
 
-def course_page() -> None:
-    """Ders içi: Kaynaklar · Sohbet/araç · Stüdyo."""
-    course = next((c for c in repo.list_courses() if c.id == ss.get("course_id")), None)
-    if course is None:
-        go("home")
-    status = service.flame(repo, course, today)
+# --- Sağ panel: ders programı ve sınav takvimi ---------------------------------------------
+def right_panel() -> None:
+    with st.container(border=True):
+        head, edit = st.columns([3, 2], vertical_alignment="center")
+        head.markdown('<div class="sp-panel">Ders programı</div>', unsafe_allow_html=True)
+        entries = repo.list_schedule()
+        with edit, st.popover("Düzenle"):
+            if not courses:
+                st.caption("Önce bir ders ekle.")
+            else:
+                with st.form("add_class", clear_on_submit=True):
+                    c = st.selectbox("Ders", courses, format_func=lambda x: x.name)
+                    day = st.selectbox("Gün", range(7), format_func=lambda d: WEEKDAYS[d])
+                    t1, t2 = st.columns(2)
+                    start = t1.time_input("Başlangıç", time(9, 0), step=600)
+                    end = t2.time_input("Bitiş", time(10, 50), step=600)
+                    room = st.text_input("Derslik", max_chars=40)
+                    if st.form_submit_button("Ekle", type="primary"):
+                        try:
+                            repo.add_schedule(c.id, day, start, end, room)
+                            st.rerun()
+                        except ValueError as err:
+                            st.error(str(err))
+                for e in entries:
+                    if st.button(f"Sil: {WEEKDAYS[e.weekday][:3]} {e.start:%H:%M} {course_names.get(e.course_id, '?')}",
+                                 key=f"delclass-{e.id}"):
+                        repo.delete_schedule(e.id)
+                        st.rerun()
+        day = st.radio("Gün", range(5), index=min(today.weekday(), 4), horizontal=True,
+                       format_func=lambda d: WEEKDAYS[d][:3], label_visibility="collapsed", key="sched_day")
+        todays = [e for e in entries if e.weekday == day]
+        if not todays:
+            st.caption("Bu gün ders yok." if entries else "Programın boş. **Düzenle** ile ders saatlerini ekle.")
+        for e in todays:
+            render_class(course_names.get(e.course_id, "?"), course_color(course_index.get(e.course_id, 0)),
+                         f"{e.start:%H:%M}–{e.end:%H:%M}", e.room)
 
-    back_col, title_col = st.columns([1.2, 8], vertical_alignment="center")
-    if back_col.button("← Derslerim"):
-        go("home")
-    title_col.markdown(
-        f'<span class="sp-course">{html.escape(course.name)}</span> &nbsp; '
-        f'<span class="sp-badge {"sp-hot" if status.streak > 0 else "sp-cold"}">'
-        f'{status.streak} gün seri · {"bugün tamam" if status.completed_today else "bugün bekliyor"}'
-        f'</span> &nbsp; <span class="sp-muted">Sınava {max(status.days_left, 0)} gün</span>',
-        unsafe_allow_html=True,
-    )
+    with st.container(border=True):
+        head, add = st.columns([3, 2], vertical_alignment="center")
+        head.markdown('<div class="sp-panel">Sınav takvimi</div>', unsafe_allow_html=True)
+        exams = [e for e in repo.list_exams() if e.exam_date >= today]
+        with add, st.popover("+ Sınav"):
+            if not courses:
+                st.caption("Önce bir ders ekle.")
+            else:
+                with st.form("add_exam", clear_on_submit=True):
+                    c = st.selectbox("Ders", courses, format_func=lambda x: x.name)
+                    kind = st.selectbox("Tür", EXAM_KINDS)
+                    when = st.date_input("Tarih", value=today + timedelta(days=7), min_value=today,
+                                         format="DD.MM.YYYY")
+                    if st.form_submit_button("Ekle", type="primary"):
+                        try:
+                            repo.add_exam(c.id, kind, when)
+                            st.rerun()
+                        except ValueError as err:
+                            st.error(str(err))
+                for e in exams:
+                    if st.button(f"Sil: {course_names.get(e.course_id, '?')} {e.kind} {e.exam_date:%d.%m}",
+                                 key=f"delexam-{e.id}"):
+                        repo.delete_exam(e.id)
+                        st.rerun()
+        if not exams:
+            st.caption("Yaklaşan sınav yok. **+ Sınav** ile vize ve finallerini ekle.")
+        for e in exams[:6]:
+            render_exam(course_names.get(e.course_id, "?"), e.kind, e.exam_date, (e.exam_date - today).days)
+        if exams:
+            st.caption("Sınava 7 gün kala **Çalışma planı** hazırlamayı unutma.")
+
+
+# --- Yerleşim --------------------------------------------------------------------------
+main, right = st.columns([2.7, 1], gap="large")
+with right:
+    right_panel()
+with main:
     flash_messages()
-
-    left, middle, right = st.columns([1.05, 2.3, 1.15], gap="medium")
-    with left, st.container(border=True):
-        selected = sources_panel(course)
-    service.open_course(repo, course, selected)
-    with right, st.container(border=True):
-        studio_panel(course, status)
-    with middle, st.container(border=True):
-        view = ss.get("studio", "chat")
-        if not selected and view in ("chat", "summary", "quiz", "cards"):
-            st.info("En az bir kaynak seç ya da **+ Kaynak ekle** ile PDF yükle.")
-        elif view == "daily":
-            daily_view(course, status)
-        elif view == "summary":
-            summary_view(course)
-        elif view == "quiz":
-            quiz_view(course)
-        elif view == "cards":
-            cards_view(course)
-        elif view == "plan":
-            plan_view(course)
-        elif view.startswith("saved:"):
-            saved_view(course, view.split(":", 1)[1])
-        else:
-            chat_view(course)
-
-
-# --- Yönlendirme ----------------------------------------------------------------------
-if repo is None:
-    landing()
-elif ss.get("view") == "course":
-    course_page()
-else:
-    home()
+    {
+        "home": page_home, "chat": page_chat, "summary": page_summary, "quiz": page_quiz,
+        "cards": page_cards, "plan": page_plan, "sources": page_sources,
+        "english": page_english, "saved": page_saved,
+    }.get(ss.get("page", "home"), page_home)()

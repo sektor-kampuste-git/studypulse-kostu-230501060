@@ -2,13 +2,19 @@
 
 ![CI](https://github.com/sektor-kampuste-git/studypulse-kostu-230501060/actions/workflows/ci.yml/badge.svg)
 
-Sınav haftasındaki üniversite öğrencileri için: ders notlarını (PDF/metin) yükle, **hangi sayfadan geldiğini gösteren** özet ve sınav soruları al; sınav tarihine kadar her gün 10 soruluk testle **alevi** söndürme.
+Üniversite öğrencileri için dönem boyu çalışma asistanı: ders notlarını (PDF/metin) yükle ya da sadece bir konu yaz; **hangi sayfadan geldiğini gösteren** özet, sohbet, test ve bilgi kartları al. Ders programın ve sınav takvimin hep yanında; her gün 10 İngilizce soruyla **alevi** söndürme.
 
-| Özellik | Ne yapar |
-|---|---|
-| Kaynak gösteren özet | Her madde dosya ve sayfa atfıyla; isteğe bağlı "daha anlaşılır anlatım" ayrı etiketle; PDF olarak indirilebilir |
-| Konuya göre kısa sınav | Yazılan konuya en yakın sayfalardan 10 soru |
-| Günlük test ve alev | Ders + sınav tarihi girilir; notlardan bir kez 30 soruluk banka üretilir; her gün bankadan 10 soru gelir, yanlışlar ertesi gün tekrar sorulur; gün kaçırılırsa alev söner |
+| Özellik | Ne yapar | Kaynak |
+|---|---|---|
+| Sohbet | Notlarına soru sor; cevap sayfa etiketli. Notlarda yoksa uydurmaz | Notlarım · Metin yapıştır · Genel bilgi |
+| Özet hazırla | Madde madde özet, isteğe bağlı "daha anlaşılır anlatım"; PDF indir | Notlarım · Metin yapıştır |
+| Test hazırla | Konuya göre 10 soru, soru soru ilerler, açıklamalı sonuç | Hepsi |
+| Bilgi kartları | Kavram ↔ tanım kartları, çevir/ileri/geri | Hepsi |
+| Çalışma planı | Seçilen sınava kadar konuları günlere dağıtır (konular modelden, günler koddan) | Notlarım |
+| Ders programı · Sınav takvimi | Sağ panelde hep açık; vize/final/quiz için kalan gün | – |
+| İngilizce alevi | Seviye seç (A2–C1), günde 10 soru; bitirince alev yanar, gün kaçarsa söner | Genel bilgi |
+
+"Genel bilgi" ile üretilen her çıktı **"Genel bilgi · kontrol et"** etiketiyle gösterilir; sayfa kaynağı yoktur.
 
 ## Bağlantılar ve durum
 
@@ -110,15 +116,16 @@ _(EU AI Act risk sınıfı, insan onayı noktası ve model kartı 7. aşamada ek
 | Sınır | Etkisi |
 |---|---|
 | Supabase ücretsiz projesi 1 hafta kullanılmazsa uykuya geçer | Panelden "Restore" ile yeniden açılır |
-| Özet ve konuya göre sınav için notlar oturumda tutulur | Sayfa yenilenince notları tekrar yüklemek gerekir (bilinçli tercih: PDF sunucuda saklanmaz) |
-| Soru bankası ders oluşturulurken bir kez üretilir (≈ 3 model çağrısı) | Günlük testler bankadan gelir; model çağrısı yoktur |
+| PDF dosyasının kendisi saklanmaz; metin parçaları ve vektörleri saklanır | "Kaynaklarım"dan bir kaynak silinince bütün parçaları da silinir |
+| Genel bilgi modu ve İngilizce soruları modelin kendi bilgisinden gelir | Hata olabilir; arayüzde "kontrol et" etiketiyle gösterilir |
+| Girişsiz modda veriler yalnızca o sekmede tutulur | Sayfa yenilenince silinir |
 | Taranmış (resim) PDF'lerde metin yoktur | Kullanıcıya "seçilebilir metin yok" uyarısı gösterilir |
 
 ## Yol haritası ve bilinen eksikler
 
-1. Bilgi kartları (flashcard)
-2. Eval seti ve CI'da otomatik değerlendirme
-3. Canlı demo (Streamlit Community Cloud)
+1. Eval seti ve CI'da otomatik değerlendirme
+2. Canlı demo (Streamlit Community Cloud)
+3. YKS/LGS öğrencileri: veli onayı (KVKK) ve doğrulanmış soru bankası olmadan kapsam dışı
 
 ## Lisans
 
