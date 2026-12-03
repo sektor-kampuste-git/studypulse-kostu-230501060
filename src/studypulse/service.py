@@ -4,16 +4,19 @@ Arayüz; PDF okuma, gömme, model çağrısı, veritabanı gibi ayrıntıları b
 sınıfın metotlarını çağırır. Böylece Streamlit yerine başka bir arayüz aynı iş mantığını
 değiştirmeden kullanabilir.
 
-Üç kaynak modu vardır:
-    * ``notes``  : seçili dersin kalıcı kaynakları (pgvector), cevaplar sayfa kaynaklı
-    * ``paste``  : kullanıcının yapıştırdığı metin (yalnızca bu oturumda), kaynaklı
+İki kaynak modu vardır:
+    * ``notes``  : Kitaplığım'da seçili belge (PDF ya da kaydedilmiş metin; pgvector),
+                   çıktılar sayfa kaynaklı
     * ``general``: modelin genel bilgisi, kaynaksız; arayüzde "kontrol et" etiketiyle
+
+Kullanıcı ders adı girmek zorunda değildir: yüklenen belgeler gizli bir "Kitaplığım"
+dersine kaydedilir. Ders adları yalnızca sınav takvimi ve ders programı için kullanılır.
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from datetime import date
+from datetime import date, time
 
 from studypulse.features.chat import ask
 from studypulse.features.english import Streak, english_streak, generate_english_quiz
@@ -27,19 +30,37 @@ from studypulse.rag import (
     Chunk,
     DocumentError,
     Embedder,
-    Page,
     Retriever,
     SearchHit,
     chunk_pages,
     load_document,
 )
-from studypulse.schemas import ChatAnswer, FlashcardSet, GeneralAnswer, Quiz, Summary, TopicList
-from studypulse.storage import Course, Exam, Repository
+from studypulse.schemas import FlashcardSet, Quiz, Summary, TopicList
+from studypulse.storage import Course, Exam, Repository, ScheduleEntry
 from studypulse.storage.vector import CourseVectorStore
 
-MODES = ("notes", "paste", "general")
-PASTE_NAME = "yapıştırılan metin"
-PASTE_LIMITS = (50, 20_000)
+LIBRARY_NAME = "Kitaplığım"
+TEXT_LIMITS = (50, 20_000)
+
+
+@dataclass(frozen=True)
+class Document:
+    """Kitaplıktaki bir belge (PDF ya da kaydedilmiş metin)."""
+
+    course_id: str
+    file: str
+    pages: int
+
+
+@dataclass(frozen=True)
+class AssistantReply:
+    """Asistan cevabı. ``general`` ise kaynak yoktur ve arayüzde etiketlenir."""
+
+    answer: str
+    sources: list[dict]
+    explanation: str | None
+    general: bool
+    confident: bool = True
 
 
 @dataclass
@@ -59,7 +80,6 @@ class StudyService:
         self._client = client
         self._embedder = embedder
         self._retriever = Retriever(embedder)
-        self._paste: Retriever | None = None  # yapıştırılan metin bir kez gömülür, tekrar kullanılır
         self.mode = "general"
 
     # Kaynak modu ------------------------------------------------------------------------
@@ -69,38 +89,112 @@ class StudyService:
         return self.mode != "general" and len(self._retriever.store) > 0
 
     def use_notes(self, repo: Repository, course: Course, files: list[str] | None = None) -> None:
-        """Seçili dersin kalıcı kaynaklarını kullan (``files`` = yalnızca işaretli dosyalar)."""
+        """Bir dersin kalıcı kaynaklarını kullan (``files`` = yalnızca bu dosyalar)."""
         self._retriever = Retriever(self._embedder, CourseVectorStore(repo, course.id, files))
         self.mode = "notes"
 
-    def use_paste(self, text: str) -> int:
-        """Yapıştırılan metni bu oturum için aranabilir yapar; parça sayısını döndürür.
-
-        Raises:
-            ValueError: Metin çok kısa ya da çok uzunsa.
-        """
-        text = text.strip()
-        low, high = PASTE_LIMITS
-        if not low <= len(text) <= high:
-            raise ValueError(f"Yapıştırılan metin {low}-{high} karakter olmalı.")
-        self._paste = Retriever(self._embedder)
-        chunks = chunk_pages([Page(PASTE_NAME, 1, text)])
-        self._paste.index(chunks)
-        self._retriever = self._paste
-        self.mode = "paste"
-        return len(chunks)
-
-    def use_pasted(self) -> bool:
-        """Daha önce yapıştırılan metne geri döner (yeniden gömmeden); metin yoksa False."""
-        if self._paste is None:
-            return False
-        self._retriever = self._paste
-        self.mode = "paste"
-        return True
+    def use_document(self, repo: Repository, doc: Document) -> None:
+        """Kitaplıkta seçilen tek belgeyi kullan."""
+        self.use_notes(repo, Course(doc.course_id, ""), [doc.file])
 
     def use_general(self) -> None:
-        """Notlar olmadan, genel bilgiyle çalış."""
+        """Belge olmadan, genel bilgiyle çalış."""
         self.mode = "general"
+
+    # Kitaplık ve dersler ------------------------------------------------------------------
+    @staticmethod
+    def course_by_name(repo: Repository, name: str) -> Course:
+        """Ada göre dersi bulur, yoksa oluşturur (büyük/küçük harf duyarsız)."""
+        name = name.strip()
+        for course in repo.list_courses():
+            if course.name.casefold() == name.casefold():
+                return course
+        return repo.create_course(name)
+
+    def library(self, repo: Repository) -> Course:
+        """Belgelerin kaydedildiği gizli ders."""
+        return self.course_by_name(repo, LIBRARY_NAME)
+
+    @staticmethod
+    def courses(repo: Repository) -> list[Course]:
+        """Kullanıcının gördüğü dersler (gizli kitaplık hariç)."""
+        return [c for c in repo.list_courses() if c.name != LIBRARY_NAME]
+
+    @staticmethod
+    def documents(repo: Repository) -> list[Document]:
+        """Bütün belgeler (eski derslere eklenmiş kaynaklar dahil), ada göre."""
+        docs = [
+            Document(c.id, s.file, s.pages)
+            for c in repo.list_courses()
+            for s in repo.list_sources(c.id)
+        ]
+        return sorted(docs, key=lambda d: d.file.casefold())
+
+    def add_documents(self, repo: Repository, files: list[tuple[str, bytes]]) -> "IndexReport":
+        """Dosyaları kitaplığa ekler."""
+        return self.add_sources(repo, self.library(repo), files)
+
+    def add_text(self, repo: Repository, title: str, text: str) -> "IndexReport":
+        """Yapıştırılan metni kalıcı bir belge olarak kaydeder.
+
+        Raises:
+            ValueError: Başlık boşsa ya da metin çok kısa/uzunsa.
+        """
+        title, text = title.strip(), text.strip()
+        low, high = TEXT_LIMITS
+        if not 1 <= len(title) <= 60:
+            raise ValueError("Başlık 1-60 karakter olmalı.")
+        if not low <= len(text) <= high:
+            raise ValueError(f"Metin {low}-{high} karakter olmalı.")
+        return self.add_documents(repo, [(f"{title}.txt", text.encode("utf-8"))])
+
+    @staticmethod
+    def delete_document(repo: Repository, doc: Document) -> None:
+        """Belgeyi ve bütün parçalarını siler."""
+        repo.delete_source(doc.course_id, doc.file)
+
+    # Haftalık ders programı ------------------------------------------------------------------
+    @staticmethod
+    def timetable(repo: Repository) -> dict[tuple[int, int], str]:
+        """Programı (gün, saat) → ders adı tablosu olarak döndürür."""
+        names = {c.id: c.name for c in repo.list_courses()}
+        grid: dict[tuple[int, int], str] = {}
+        for e in repo.list_schedule():
+            for hour in range(e.start.hour, max(e.end.hour, e.start.hour + 1)):
+                grid[(e.weekday, hour)] = names.get(e.course_id, "?")
+        return grid
+
+    def save_timetable(self, repo: Repository, grid: dict[tuple[int, int], str]) -> int:
+        """Tabloyu programa yazar: eski kayıtlar silinir, dolu her hücre bir saatlik ders olur.
+
+        Ders adları yoksa otomatik oluşturulur; kullanıcı ayrıca ders eklemek zorunda değildir.
+        Dolu hücre sayısını döndürür.
+        """
+        for entry in repo.list_schedule():
+            repo.delete_schedule(entry.id)
+        count = 0
+        for (day, hour), name in sorted(grid.items()):
+            name = (name or "").strip()
+            if not name:
+                continue
+            course = self.course_by_name(repo, name[:80])
+            repo.add_schedule(course.id, day, time(hour), time(hour + 1) if hour < 23 else time(23, 59), "")
+            count += 1
+        return count
+
+    @staticmethod
+    def day_blocks(repo: Repository, weekday: int) -> list[tuple[str, time, time]]:
+        """Bir günün dersleri; art arda gelen aynı ders saatleri tek blokta birleştirilir."""
+        names = {c.id: c.name for c in repo.list_courses()}
+        entries: list[ScheduleEntry] = [e for e in repo.list_schedule() if e.weekday == weekday]
+        blocks: list[list] = []
+        for e in entries:
+            name = names.get(e.course_id, "?")
+            if blocks and blocks[-1][0] == name and blocks[-1][2] == e.start:
+                blocks[-1][2] = e.end
+            else:
+                blocks.append([name, e.start, e.end])
+        return [tuple(b) for b in blocks]
 
     # Kaynaklar --------------------------------------------------------------------------
     @staticmethod
@@ -139,16 +233,21 @@ class StudyService:
             ValueError: Genel bilgi modundaysa.
         """
         if self.mode == "general":
-            raise ValueError("Özet için not seç ya da metin yapıştır; özet her zaman kaynağa dayanır.")
+            raise ValueError("Özet için Kitaplığım'dan bir belge seç; özet her zaman kaynağa dayanır.")
         return summarize(self._client, self._retriever, topic)
 
-    def ask(
-        self, question: str
-    ) -> tuple[StructuredResult[ChatAnswer] | StructuredResult[GeneralAnswer] | None, list[SearchHit]]:
-        """Soru sorar: kaynaklı modda notlarda, genel modda modelin bilgisiyle."""
-        if self.mode == "general":
-            return general_answer(self._client, question), []
-        return ask(self._client, self._retriever, question)
+    def assistant(self, question: str) -> AssistantReply:
+        """Her soruya cevap verir: belge seçiliyse önce belgede arar (kaynaklı), belgede
+        ilgili bölüm yoksa ya da cevap bulunamazsa genel bilgiyle cevaplar (etiketli)."""
+        if self.mode == "notes":
+            result, _ = ask(self._client, self._retriever, question)
+            if result is not None and result.value.found:
+                a = result.value
+                return AssistantReply(
+                    a.answer, [s.model_dump() for s in a.sources], a.explanation, general=False
+                )
+        g = general_answer(self._client, question).value
+        return AssistantReply(g.answer, [], g.explanation, general=True, confident=g.confident)
 
     def quiz(self, topic: str, count: int = 10) -> StructuredResult[Quiz]:
         """10 soruluk kısa sınav."""
@@ -163,16 +262,17 @@ class StudyService:
         return generate_flashcards(self._client, self._retriever, topic, count=count)
 
     def study_plan(
-        self, repo: Repository, course: Course, exam: Exam, today: date
+        self, repo: Repository, course: Course, exam: Exam, today: date,
+        files: list[str] | None = None,
     ) -> tuple[StructuredResult[TopicList], list[PlanDay]]:
-        """Konuları modelle çıkarır, sınava kadar günlere kodla dağıtır.
+        """Seçili belgenin konularını modelle çıkarır, sınava kadar günlere kodla dağıtır.
 
         Raises:
-            ValueError: Derste kaynak yoksa veya sınav bugün/geçmişteyse.
+            ValueError: Belge boşsa veya sınav bugün/geçmişteyse.
         """
-        chunks = repo.list_chunks(course.id)
+        chunks = [c for c in repo.list_chunks(course.id) if files is None or c.file in files]
         if not chunks:
-            raise ValueError("Plan için önce derse kaynak ekle.")
+            raise ValueError("Plan için önce bir belge seç.")
         if exam.exam_date <= today:
             raise ValueError("Plan için ileri tarihli bir sınav seç.")
         result = extract_topics(self._client, chunks)

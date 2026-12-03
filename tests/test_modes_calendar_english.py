@@ -31,8 +31,8 @@ def quiz_json(n, source=None, topic="Konu"):
 def test_general_mode_answers_without_sources():
     reply = json.dumps({"answer": "Lenz yasası akı değişimine karşı koyan akımı anlatır.", "confident": True})
     service = StudyService(FakeLLM([reply]), FakeEmbedder())
-    result, hits = service.ask("Lenz yasası nedir?")
-    assert result.value.confident and hits == []
+    answer = service.assistant("Lenz yasası nedir?")
+    assert answer.general and answer.confident and answer.sources == []
 
 
 def test_general_quiz_needs_exactly_ten_questions():
@@ -60,19 +60,42 @@ def test_notes_quiz_rejects_questions_without_source(sample_pdf_bytes):
     assert len(result.calls) == 2 and "source" in llm.received[1][-1]["content"]
 
 
-# --- Yapıştırılan metin ----------------------------------------------------------------
-def test_pasted_text_is_searchable_and_cited():
-    reply = json.dumps({"found": True, "answer": "Kapasitör yük depolar.",
-                        "sources": [{"file": "yapıştırılan metin", "page": 1}]})
-    service = StudyService(FakeLLM([reply]), FakeEmbedder())
-    service.use_paste("Kapasitör iki iletken levha arasında elektrik yükü depolayan devre elemanıdır.")
-    result, hits = service.ask("Kapasitör ne depolar?")
-    assert result.value.sources[0].file == "yapıştırılan metin" and hits
+# --- Kitaplık: ders adı gerekmez, metin de belge olarak kaydedilir -----------------------
+def test_documents_go_to_library_without_course_name(sample_pdf_bytes):
+    repo, service = InMemoryRepository(), StudyService(FakeLLM([]), FakeEmbedder())
+    service.add_documents(repo, [("ornek_ders.pdf", sample_pdf_bytes)])
+    service.add_text(repo, "Kapasitör notu",
+                     "Kapasitör iki iletken levha arasında elektrik yükü depolayan devre elemanıdır.")
+    assert [d.file for d in service.documents(repo)] == ["Kapasitör notu.txt", "ornek_ders.pdf"]
+    assert service.courses(repo) == []  # gizli kitaplık ders listesinde görünmez
 
 
-def test_too_short_paste_is_rejected():
+def test_selected_document_limits_search(sample_pdf_bytes):
+    repo, service = InMemoryRepository(), StudyService(FakeLLM([]), FakeEmbedder())
+    service.add_documents(repo, [("ornek_ders.pdf", sample_pdf_bytes)])
+    service.add_text(repo, "Not", "Hipervizör sanal makine çalıştırır ve kaynakları paylaştırır.")
+    doc = next(d for d in service.documents(repo) if d.file == "Not.txt")
+    service.use_document(repo, doc)
+    hits = service._retriever.retrieve("hipervizör", k=5)
+    assert {h.chunk.file for h in hits} == {"Not.txt"}
+
+
+def test_too_short_text_is_rejected():
     with pytest.raises(ValueError):
-        StudyService(FakeLLM([]), FakeEmbedder()).use_paste("kısa")
+        StudyService(FakeLLM([]), FakeEmbedder()).add_text(InMemoryRepository(), "Başlık", "kısa")
+
+
+# --- Haftalık tablo ---------------------------------------------------------------------
+def test_timetable_creates_courses_and_merges_blocks():
+    repo, service = InMemoryRepository(), StudyService(FakeLLM([]), FakeEmbedder())
+    grid = {(0, 9): "Fizik II", (0, 10): "Fizik II", (0, 13): "Etnobotanik", (2, 9): " "}
+    assert service.save_timetable(repo, grid) == 3
+    assert {c.name for c in service.courses(repo)} == {"Fizik II", "Etnobotanik"}
+    blocks = service.day_blocks(repo, 0)
+    assert blocks == [("Fizik II", time(9), time(11)), ("Etnobotanik", time(13), time(14))]
+    assert service.timetable(repo)[(0, 10)] == "Fizik II"
+    service.save_timetable(repo, {(1, 8): "fizik ii"})  # yeniden kaydetmek eskisini siler
+    assert service.day_blocks(repo, 0) == [] and len(service.courses(repo)) == 2
 
 
 # --- Sınav takvimi ve program ----------------------------------------------------------

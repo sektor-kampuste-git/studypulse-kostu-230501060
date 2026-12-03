@@ -18,25 +18,35 @@ def service_with(replies, sample_pdf_bytes):
     return service, llm
 
 
-def test_chat_answer_cites_pages(sample_pdf_bytes):
+def test_assistant_answers_from_document_with_pages(sample_pdf_bytes):
     reply = json.dumps({"found": True, "answer": "Tip 1 hipervizör donanım üzerinde çalışır.", "sources": [SRC]})
     service, _ = service_with([reply], sample_pdf_bytes)
-    result, hits = service.ask("Tip 1 hipervizör nerede çalışır?")
-    assert result.value.found and result.value.sources[0].page == 2
+    answer = service.assistant("Tip 1 hipervizör nerede çalışır?")
+    assert not answer.general and answer.sources[0]["page"] == 2
 
 
-def test_chat_off_topic_question_does_not_call_model(sample_pdf_bytes):
-    service, llm = service_with([], sample_pdf_bytes)
-    result, hits = service.ask("Lale devri hangi padişah döneminde?")
-    assert result is None and llm.received == []
+def test_assistant_falls_back_to_general_when_document_has_nothing(sample_pdf_bytes):
+    general = json.dumps({"answer": "Lale Devri III. Ahmed döneminde yaşandı.", "confident": True})
+    service, llm = service_with([general], sample_pdf_bytes)
+    answer = service.assistant("Lale devri hangi padişah döneminde?")
+    assert answer.general and answer.sources == []
+    assert len(llm.received) == 1  # belgede ilgili bölüm yok: grounded çağrı yapılmadı
+
+
+def test_assistant_falls_back_when_model_says_not_found(sample_pdf_bytes):
+    not_found = json.dumps({"found": False, "answer": "Notlarda yok."})
+    general = json.dumps({"answer": "Genel cevap metni.", "confident": False})
+    service, _ = service_with([not_found, general], sample_pdf_bytes)
+    answer = service.assistant("hipervizör sanal makine maliyeti")
+    assert answer.general and not answer.confident
 
 
 def test_chat_rejects_invented_page_and_retries(sample_pdf_bytes):
     bad = json.dumps({"found": True, "answer": "Cevap metni.", "sources": [{"file": "ornek_ders.pdf", "page": 9}]})
     good = json.dumps({"found": True, "answer": "Cevap metni.", "sources": [SRC]})
     service, llm = service_with([bad, good], sample_pdf_bytes)
-    result, _ = service.ask("hipervizör sanal makine")
-    assert len(result.calls) == 2 and "s. 9" in llm.received[1][-1]["content"]
+    answer = service.assistant("hipervizör sanal makine")
+    assert answer.sources == [SRC] and "s. 9" in llm.received[1][-1]["content"]
 
 
 def test_found_answer_without_source_is_invalid():
@@ -48,9 +58,9 @@ def test_found_answer_without_source_is_invalid():
 def test_chat_rejects_empty_or_too_long_question(sample_pdf_bytes):
     service, _ = service_with([], sample_pdf_bytes)
     with pytest.raises(ValueError):
-        service.ask("   ")
+        service.assistant("   ")
     with pytest.raises(ValueError):
-        service.ask("a" * 600)
+        service.assistant("a" * 600)
 
 
 def test_flashcards_must_have_unique_fronts():

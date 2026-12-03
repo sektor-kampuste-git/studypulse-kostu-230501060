@@ -38,12 +38,13 @@ def test_guest_mode_opens_home_with_panels(app):
     text = " ".join(m.value for m in app.markdown) + " ".join(m.value for m in app.sidebar.markdown)
     assert "ne çalışıyoruz" in text
     assert "Ders programı" in text and "Sınav takvimi" in text
-    assert "İNGİLİZCE" in text
+    assert "KİTAPLIĞIM" in text and "İNGİLİZCE" in text
 
 
 def test_every_menu_page_opens_without_errors(app):
     next(b for b in app.button if b.label == "Girişsiz dene").click().run()
-    for label in ["Sohbet", "Özet hazırla", "Test hazırla", "Bilgi kartları", "Çalışma planı",
-                  "Kaynaklarım", "Ana sayfa"]:
+    for label in ["Asistan", "Belgesiz çalış (genel bilgi)"]:
         next(b for b in app.sidebar.button if b.label == label).click().run()
         assert not app.exception, label
+    next(b for b in app.sidebar.button if b.label.startswith("Bugünün 10 sorusu")).click().run()
+    assert not app.exception
