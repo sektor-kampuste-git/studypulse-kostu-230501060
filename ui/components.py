@@ -13,101 +13,156 @@ import streamlit as st
 from studypulse.features.english import Streak
 from studypulse.schemas import QuizQuestion
 
-BLUE, FLAME, INK, MUTED = "#2747D9", "#F06A2A", "#141A2B", "#5A6275"
-COURSE_COLORS = ["#B4441A", "#2747D9", "#166534", "#6B21A8", "#8A5A00", "#0F766E"]
-GENERAL_TAG = '<span class="sp-gen">Model bilgisi · kontrol et</span>'
+BLUE, FLAME, INK, MUTED = "#23399B", "#F06A2A", "#25272C", "#5D6370"
+COURSE_COLORS = ["#B4441A", "#23399B", "#166534", "#6B21A8", "#8A5A00", "#0F766E"]
+GENERAL_TAG = '<span class="sp-gen">Model bilgisi, kontrol et</span>'
 GENERAL_BANNER = ('<div class="sp-warn">Bu içerik bir belgeye değil, modelin genel bilgisine dayanır; '
                   "önemli bilgileri ders kaynağınla karşılaştır.</div>")
 
 CSS = """
 <style>
-@import url('https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap');
+/* Kimlik: kareli defter + tükenmez mavisi + fosforlu kalem.
+   Arayüz Schibsted Grotesk; okunan metin (özet, Cornell notu, cevap) Literata. */
+@import url('https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;600;700;800&family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,600;1,7..72,400&display=swap');
+:root {--ink: #23399B; --ink-dark: #1A2C7A; --graphite: #25272C; --pencil: #5D6370; --line: #DDE1E6;
+       --paper: #F5F7F8; --sheet: #FFFFFF; --hl-yellow: #FFE45C; --hl-green: #C6F27A; --hl-pink: #FFB3C7;
+       --margin: #E25B5B;}
 .stApp, .stApp p, .stApp label, .stApp button, .stApp input, .stApp textarea,
 .stApp h1, .stApp h2, .stApp h3, .stApp h4, .stApp li,
-.stApp [data-testid="stMarkdownContainer"] {font-family: 'Manrope', sans-serif;}
-.block-container {max-width: 1320px; padding-top: 1.6rem;}
+.stApp [data-testid="stMarkdownContainer"] {font-family: 'Schibsted Grotesk', sans-serif;}
+.stApp {color: var(--graphite);
+    background-color: var(--paper);
+    background-image: linear-gradient(rgba(35,57,155,.055) 1px, transparent 1px),
+                      linear-gradient(90deg, rgba(35,57,155,.055) 1px, transparent 1px);
+    background-size: 22px 22px;}
+header[data-testid="stHeader"] {background: transparent;}
+.block-container {max-width: 1320px; padding-top: 1.4rem;}
+/* Okunan metin: kitap yazı tipi, rahat satır aralığı */
+/* Özet gövdesi: başlıklar grotesk kalır, paragraf ve maddeler kitap yazı tipinde */
+[class*="st-key-read_"] p, [class*="st-key-read_"] li {font-family: 'Literata', Georgia, serif !important;
+    font-size: 16.5px; line-height: 1.75; max-width: 72ch;}
+[class*="st-key-read_"] strong {background: linear-gradient(transparent 58%, #FFE45C 58%); font-weight: 600;}
+.sp-read, .sp-read p, .sp-read li, .sp-bot {font-family: 'Literata', Georgia, serif !important;
+    font-size: 16px; line-height: 1.7;}
+/* Fosforlu kalem: yalnızca durum ve önemli bilgi için (aktif öğe, yaklaşan sınav, doğru/yanlış) */
+.sp-hl {background: linear-gradient(100deg, transparent .6%, var(--hl-yellow) 2%, var(--hl-yellow) 97%, transparent 99%);
+    padding: 0 .3em; border-radius: .25em .6em .3em .5em; box-decoration-break: clone; -webkit-box-decoration-break: clone;}
+.sp-hl.ok {background: linear-gradient(100deg, transparent .6%, var(--hl-green) 2%, var(--hl-green) 97%, transparent 99%);}
+.sp-hl.bad {background: linear-gradient(100deg, transparent .6%, var(--hl-pink) 2%, var(--hl-pink) 97%, transparent 99%);}
+/* Ana kartlar: beyaz yaprak, solda defter kenar çizgisi */
+[data-testid="stVerticalBlockBorderWrapper"] {background: var(--sheet);}
+/* Birincil düğme: tükenmez mavisi, hap biçimi */
+.stApp button[kind="primary"], .stApp [data-testid="stBaseButton-primary"] {background: var(--ink);
+    border-color: var(--ink); border-radius: 999px; font-weight: 700;}
+.stApp button[kind="primary"]:hover, .stApp [data-testid="stBaseButton-primary"]:hover {background: var(--ink-dark);
+    border-color: var(--ink-dark);}
+.stApp [data-testid="stBaseButton-secondary"] {border-radius: 999px;}
+/* Klavye odağı görünür */
+.stApp button:focus-visible {outline: 3px solid var(--hl-yellow); outline-offset: 2px;}
+/* Belge kutusu (baş harf) */
+.sp-tile {display: inline-flex; align-items: center; justify-content: center; flex: none; border-radius: 12px;
+    font-weight: 800;}
+.sp-docrow {display: flex; gap: 14px; align-items: center;}
+.sp-doccard {display: flex; flex-direction: column; gap: 10px; min-height: 112px;}
+.sp-doccard b {font-size: 16px; line-height: 1.3; overflow-wrap: anywhere;}
+/* Giriş sayfasındaki örnek defter sayfası */
+.sp-sample {display: grid; grid-template-columns: 1.25fr 1fr; gap: 14px; margin-top: 26px; max-width: 640px;}
+.sp-sample-page {display: grid; grid-template-columns: 34% 66%; background: #FFFFFF; border: 1px solid #DDE1E6;
+    border-radius: 6px 16px 16px 6px; transform: rotate(-1.2deg); box-shadow: 0 1px 0 #DDE1E6, 0 10px 24px -18px #23399B;}
+.sp-sample-cue {padding: 16px 12px; font-weight: 700; color: #23399B; border-right: 2px solid #E25B5B; font-size: 14px;}
+.sp-sample-note {padding: 16px 14px; font-family: 'Literata', Georgia, serif; font-size: 15px; line-height: 1.7;}
+.sp-sample-q {background: #FFFFFF; border: 1px solid #DDE1E6; border-radius: 16px; padding: 16px;
+    font-size: 14px; font-weight: 600; transform: rotate(1.4deg); margin-top: 26px;}
+.sp-sample-opt {margin-top: 10px; padding: 8px 10px; border: 1px solid #DDE1E6; border-radius: 10px; font-weight: 500;}
+.sp-sample-opt.dim {color: #8A909C;}
+@media (max-width: 760px) {.sp-sample {grid-template-columns: 1fr;} .sp-sample-q {margin-top: 0;}}
+@media (prefers-reduced-motion: reduce) {.sp-sample-page, .sp-sample-q {transform: none;}}
+.sp-logo {display: flex; align-items: center; gap: 8px; padding: 4px 0 10px;}
+.sp-logo b {font-size: 22px; font-weight: 800; letter-spacing: -0.02em; color: var(--graphite);}
 /* Tıklamadan sonra sayfa yeniden çizilirken içerik soluklaşmasın */
 [data-stale="true"], .stale-element, [data-testid="stElementContainer"][data-stale] {
     opacity: 1 !important; transition: none !important;}
-[data-testid="stSidebar"] {background: #FFFFFF; border-right: 1px solid #E2E6EF;}
+[data-testid="stSidebar"] {background: #FFFFFF; border-right: 1px solid #DDE1E6;}
 [data-testid="stSidebar"] .block-container, [data-testid="stSidebarUserContent"] {padding-top: 1rem;}
 
-.sp-brand {font-size: 22px; font-weight: 800; letter-spacing: -0.02em; color: #141A2B; padding: 4px 0 8px;}
-.sp-brand span {color: #2747D9;}
-.sp-label {font-size: 11px; font-weight: 700; color: #5A6275; letter-spacing: .06em; margin: 10px 0 4px;}
+.sp-label {font-size: 13px; font-weight: 600; color: #5D6370; margin: 12px 0 4px;}
 
 /* Sol menü: aktif öğe mavi zeminli */
 [class*="st-key-nav_"] button {justify-content: flex-start; border: 0; background: transparent;
-    color: #2A3350; font-weight: 600; min-height: 42px;}
-[class*="st-key-nav_"] button:hover {background: #F2F5FE; color: #2747D9;}
+    color: #363A44; font-weight: 600; min-height: 42px;}
+[class*="st-key-nav_"] button:hover {background: #F1F3FA; color: #23399B;}
 /* Materyallerim listesi: tek satır, sola yaslı, sığmayan başlık "…" ile kısalır */
 [class*="st-key-nav_mat"] button {min-height: 34px; padding: 4px 8px;}
 [class*="st-key-nav_mat"] button p {font-size: 13px; font-weight: 500; text-align: left;
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%;}
-[class*="st-key-navon_"] button {justify-content: flex-start; border: 0; background: #EAEFFD;
-    color: #2747D9; font-weight: 700; min-height: 42px;}
+/* Aktif öğe: fosforlu sarı kalemle işaretlenmiş gibi */
+[class*="st-key-navon_"] button {justify-content: flex-start; border: 0; min-height: 42px;
+    background: linear-gradient(100deg, transparent .5%, #FFE45C 1.5%, #FFE45C 98%, transparent 99.5%);
+    color: #25272C; font-weight: 700; border-radius: 6px 14px 8px 12px;}
 
 /* İngilizce alev kutusu */
 .sp-eng {border-radius: 16px; padding: 14px; background: #FFF3EC; border: 1px solid #F8D9C8; margin-top: 14px;}
 .sp-eng .t {font-size: 12px; font-weight: 700; color: #9A3412;}
-.sp-eng .n {font-size: 24px; font-weight: 800; line-height: 1.1; color: #141A2B;}
+.sp-eng .n {font-size: 24px; font-weight: 800; line-height: 1.1; color: #25272C;}
 .sp-week {display: flex; gap: 4px; margin-top: 10px;}
 .sp-week div {flex: 1; height: 24px; border-radius: 6px; display: flex; align-items: center;
               justify-content: center; font-size: 11px; font-weight: 800;}
 [class*="st-key-engbtn"] button {background: #F06A2A; border-color: #F06A2A; color: #FFFFFF; font-weight: 800;}
 [class*="st-key-engbtn"] button:hover {background: #D85A1F; border-color: #D85A1F; color: #FFFFFF;}
 
-.sp-h1 {font-size: 30px; font-weight: 800; letter-spacing: -0.02em; color: #141A2B; margin: 2px 0 6px;}
-.sp-date {font-size: 13px; color: #5A6275;}
-.sp-card {background: #FFFFFF; border: 1px solid #E2E6EF; border-radius: 16px; padding: 16px 18px; min-height: 96px;}
-.sp-card .k {font-size: 12px; font-weight: 700; color: #2747D9;}
-.sp-card .v {font-size: 16px; font-weight: 800; color: #141A2B; margin: 4px 0;}
-.sp-small {font-size: 13px; color: #5A6275;}
-.sp-muted {color: #5A6275; font-size: 13px;}
-.sp-panel {font-size: 15px; font-weight: 800; color: #141A2B; margin-bottom: 2px;}
+.sp-h1 {font-size: 30px; font-weight: 800; letter-spacing: -0.02em; color: #25272C; margin: 2px 0 6px;}
+.sp-date {font-size: 13px; color: #5D6370;}
+.sp-card {background: #FFFFFF; border: 1px solid #DDE1E6; border-radius: 16px; padding: 16px 18px; min-height: 96px;}
+.sp-card .k {font-size: 12px; font-weight: 700; color: #23399B;}
+.sp-card .v {font-size: 16px; font-weight: 800; color: #25272C; margin: 4px 0;}
+.sp-small {font-size: 13px; color: #5D6370;}
+.sp-muted {color: #5D6370; font-size: 13px;}
+.sp-panel {font-size: 15px; font-weight: 800; color: #25272C; margin-bottom: 2px;}
 .sp-warn {font-size: 12px; color: #9A3412; background: #FFF3EC; border-radius: 8px; padding: 8px 10px;}
 .sp-gen {display: inline-block; font-size: 12px; font-weight: 600; color: #9A3412; background: #FFF8F3;
          border-radius: 6px; padding: 1px 8px; margin: 6px 6px 0 0;}
 
-.sp-class {display: flex; gap: 10px; padding: 9px 10px; border-radius: 12px; background: #F8F9FC; margin-bottom: 6px;}
+.sp-class {display: flex; gap: 10px; padding: 9px 10px; border-radius: 12px; background: #F7F8FA; margin-bottom: 6px;}
 .sp-class .bar {width: 4px; border-radius: 2px;}
-.sp-class b {font-size: 14px; color: #141A2B;} .sp-class span {font-size: 12px; color: #5A6275;}
+.sp-class b {font-size: 14px; color: #25272C;} .sp-class span {font-size: 12px; color: #5D6370;}
 .sp-exam {display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 0;
-          border-bottom: 1px solid #F1F3F8;}
-.sp-exam b {font-size: 14px; color: #141A2B;} .sp-exam span.s {font-size: 12px; color: #5A6275;}
+          border-bottom: 1px solid #EEF0F3;}
+.sp-exam b {font-size: 14px; color: #25272C;} .sp-exam span.s {font-size: 12px; color: #5D6370;}
 .sp-chip {font-size: 12px; font-weight: 800; padding: 3px 9px; border-radius: 999px; white-space: nowrap;}
-.sp-soon {background: #FDEBE2; color: #B4441A;} .sp-later {background: #EEF1F7; color: #5A6275;}
+.sp-soon {background: #FFE45C; color: #25272C; border-radius: 4px 10px 5px 9px;} .sp-later {background: #EEF0F3; color: #5D6370;}
 
-.sp-pill {display: inline-block; font-size: 13px; font-weight: 700; color: #2747D9; background: #EAEFFD;
+.sp-pill {display: inline-block; font-size: 13px; font-weight: 700; color: #23399B; background: #E9ECF8;
           padding: 6px 10px; border-radius: 999px;}
-.sp-q {font-size: 22px; font-weight: 700; line-height: 1.35; color: #141A2B; margin: 12px 0 4px;}
+.sp-q {font-size: 22px; font-weight: 700; line-height: 1.35; color: #25272C; margin: 12px 0 4px;}
 .sp-row {display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;}
-.sp-src {font-size: 12px; color: #5A6275;}
+.sp-src {font-size: 12px; color: #5D6370;}
 [class*="st-key-opts_"] button {min-height: 56px; justify-content: flex-start; text-align: left;
-    border: 2px solid #E2E6EF; border-radius: 12px; background: #FFFFFF; color: #141A2B; font-weight: 500;}
-[class*="st-key-opts_"] button:hover {border-color: #2747D9; background: #F2F5FE; color: #141A2B;}
+    border: 2px solid #DDE1E6; border-radius: 12px; background: #FFFFFF; color: #25272C; font-weight: 500;}
+[class*="st-key-opts_"] button:hover {border-color: #23399B; background: #F1F3FA; color: #25272C;}
 
-.sp-point {padding: 12px 0; border-bottom: 1px solid #E2E6EF; color: #141A2B;}
-.sp-tag {display: inline-block; font-size: 12px; color: #5A6275; border: 1px solid #D5DBE7;
+.sp-point {padding: 12px 0; border-bottom: 1px solid #DDE1E6; color: #25272C;}
+.sp-tag {display: inline-block; font-family: 'Schibsted Grotesk', sans-serif !important; font-size: 12px; font-weight: 700; color: #23399B; background: #E9ECF8;
          border-radius: 6px; padding: 1px 8px; margin: 6px 6px 0 0;}
-.sp-extra {margin-top: 8px; padding: 10px 12px; background: #F2F5FE; border-radius: 10px; font-size: 14px; color: #2A3350;}
-.sp-extra b {display: block; font-size: 12px; color: #2747D9; margin-bottom: 2px;}
-.sp-ok {color: #166534; font-weight: 700;} .sp-bad {color: #B42318; font-weight: 700;}
-.sp-user {margin-left: auto; max-width: 80%; background: #2747D9; color: #FFFFFF; padding: 10px 14px;
-          border-radius: 16px 16px 4px 16px; font-size: 15px; width: fit-content;}
-.sp-bot {max-width: 92%; font-size: 15px; line-height: 1.6; color: #141A2B; margin: 10px 0 18px;}
+.sp-extra {margin-top: 8px; padding: 10px 12px; background: #F1F3FA; border-radius: 10px; font-size: 14px; color: #363A44;}
+.sp-extra b {display: block; font-size: 12px; color: #23399B; margin-bottom: 2px;}
+.sp-ok {color: #25272C; font-weight: 700; background: #C6F27A; padding: 0 .35em; border-radius: .25em .6em .3em .5em;}
+.sp-bad {color: #25272C; font-weight: 700; background: #FFB3C7; padding: 0 .35em; border-radius: .25em .6em .3em .5em;}
+.sp-user {margin-left: auto; max-width: 80%; background: #23399B; color: #FFFFFF; padding: 10px 16px;
+          border-radius: 18px 18px 4px 18px; font-size: 15px; width: fit-content;}
+.sp-bot {max-width: 92%; color: #25272C; margin: 10px 0 18px; padding-left: 14px;
+         border-left: 2px solid #E25B5B;}
 .sp-flash {min-height: 200px; display: flex; flex-direction: column; justify-content: center; align-items: center;
-           text-align: center; padding: 28px; border-radius: 18px; border: 2px solid #E2E6EF; background: #FFFFFF;}
-.sp-flash.back {background: #F2F5FE; border-color: #2747D9;}
-.sp-flash .big {font-size: 24px; font-weight: 800; color: #141A2B;}
-.sp-flash .txt {font-size: 17px; color: #2A3350; line-height: 1.5;}
-.sp-planday {display: flex; gap: 14px; padding: 12px 0; border-bottom: 1px solid #E2E6EF;}
-.sp-planday .d {flex: none; width: 92px; font-weight: 800; color: #141A2B;}
-.sp-today {background: #F2F5FE; border-radius: 10px; padding: 12px 10px;}
+           text-align: center; padding: 28px; border-radius: 18px; border: 2px solid #DDE1E6; background: #FFFFFF;}
+.sp-flash.back {background: #F1F3FA; border-color: #23399B;}
+.sp-flash .big {font-size: 24px; font-weight: 800; color: #25272C;}
+.sp-flash .txt {font-size: 17px; color: #363A44; line-height: 1.5;}
+.sp-planday {display: flex; gap: 14px; padding: 12px 0; border-bottom: 1px solid #DDE1E6;}
+.sp-planday .d {flex: none; width: 92px; font-weight: 800; color: #25272C;}
+.sp-today {background: #F1F3FA; border-radius: 10px; padding: 12px 10px;}
 .sp-topic {padding: 8px 0;}
 .sp-topic .n {display: flex; justify-content: space-between; gap: 10px; font-size: 14px;}
-.sp-topic .n span {color: #5A6275; font-size: 13px; white-space: nowrap;}
-.sp-topic .bar {height: 8px; border-radius: 4px; background: #EEF1F7; margin-top: 5px; overflow: hidden;}
+.sp-topic .n span {color: #5D6370; font-size: 13px; white-space: nowrap;}
+.sp-topic .bar {height: 8px; border-radius: 4px; background: #EEF0F3; margin-top: 5px; overflow: hidden;}
 .sp-topic .bar div {height: 100%; border-radius: 4px;}
 </style>
 """
@@ -131,7 +186,7 @@ def src_tag(source, all_general: bool = False) -> str:
 
 def flame_svg(lit: bool, size: int = 42) -> str:
     """Basit, el çizimi bir alev (emoji yerine)."""
-    outer, inner = (FLAME, "#FFC48A") if lit else ("#C3C9D6", "#E3E7EF")
+    outer, inner = (FLAME, "#FFC48A") if lit else ("#C7CCD3", "#E4E7EB")
     return (
         f'<svg width="{size}" height="{size}" viewBox="0 0 64 64" aria-hidden="true">'
         f'<path d="M32 4c4 12 18 18 18 34a18 18 0 0 1-36 0c0-9 5-14 8-18 1 6 4 9 7 10'
@@ -141,9 +196,31 @@ def flame_svg(lit: bool, size: int = 42) -> str:
     )
 
 
+LOGO_MARK = (
+    '<svg width="34" height="22" viewBox="0 0 34 22" aria-hidden="true">'
+    '<path d="M1 13h7l3-8 5 15 4-12 2 5h11" fill="none" stroke="#23399B" stroke-width="2.6" '
+    'stroke-linecap="round" stroke-linejoin="round"/></svg>'
+)
+
+TILE_COLORS = [  # (zemin, yazı): fosforlu kalem ve mürekkep tonları
+    ("#FFF1A8", "#5E4B00"), ("#DDF5C2", "#2F5D0A"), ("#FFE0E8", "#8A1538"),
+    ("#E3E8FA", "#23399B"), ("#FFE7D1", "#8A4510"), ("#E8E2F6", "#4B2D86"),
+]
+
+
 def render_brand() -> None:
-    """Logo yazısı."""
-    st.markdown('<div class="sp-brand">Study<span>Pulse</span></div>', unsafe_allow_html=True)
+    """Logo: nabız çizgisi işareti ve StudyPulse yazısı."""
+    st.markdown(f'<div class="sp-logo">{LOGO_MARK}<b>StudyPulse</b></div>', unsafe_allow_html=True)
+
+
+def doc_tile(name: str, size: int = 44) -> str:
+    """Belgenin baş harfi, adına göre sabit bir renkte (her belge kendi rengini korur)."""
+    import hashlib
+
+    bg, fg = TILE_COLORS[int(hashlib.md5(name.encode()).hexdigest(), 16) % len(TILE_COLORS)]
+    letter = html.escape((name.strip()[:1] or "?").upper())
+    return (f'<span class="sp-tile" style="width:{size}px;height:{size}px;background:{bg};color:{fg};'
+            f'font-size:{size * 0.42:.0f}px">{letter}</span>')
 
 
 def render_english_box(streak: Streak, today: date) -> None:
@@ -162,7 +239,7 @@ def render_english_box(streak: Streak, today: date) -> None:
     note = "bugün tamam" if streak.done_today else "bugün çözülmedi"
     st.markdown(
         f'<div class="sp-eng"><div style="display:flex;gap:12px;align-items:center">'
-        f'{flame_svg(streak.lit)}<div><div class="t">İNGİLİZCE</div>'
+        f'{flame_svg(streak.lit)}<div><div class="t">İngilizce</div>'
         f'<div class="n">{streak.days} gün</div><div class="sp-small">{note}</div></div></div>'
         f'<div class="sp-week">{"".join(cells)}</div></div>',
         unsafe_allow_html=True,
@@ -253,16 +330,17 @@ def render_summary(summary) -> None:
 
     Metin ``st.markdown`` ile HTML'e izin verilmeden basılır (model HTML yazsa da çalışmaz).
     """
-    st.markdown(f"### {summary.title}")
-    st.markdown(summary.body)
+    with st.container(key=f"read_{abs(hash(summary.title)) % 10**8}"):
+        st.markdown(f"### {summary.title}")
+        st.markdown(summary.body)
     by_file: dict[str, list[int]] = {}
     for s in summary.sources:
         by_file.setdefault(s.file, []).append(s.page)
-    pages = " · ".join(
+    pages = "; ".join(
         f"{html.escape(f)}: s. {', '.join(str(p) for p in sorted(set(ps)))}" for f, ps in by_file.items()
     )
     st.markdown(
-        f'<p class="sp-muted" style="margin-top:14px">Kaynak sayfalar: {pages} · '
+        f'<p class="sp-muted" style="margin-top:14px">Kaynak sayfalar: {pages}. '
         "Yapay zekâ belgeyi kendi bilgisiyle harmanlayarak yazdı; önemli bilgileri notunla karşılaştır.</p>",
         unsafe_allow_html=True,
     )
@@ -301,23 +379,26 @@ def render_chat(history: list[dict]) -> None:
 
 
 FLASHCARD_HTML = """<!doctype html><html><head><meta charset="utf-8">
-<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;700;800&family=Literata:opsz,wght@7..72,400;7..72,600&display=swap" rel="stylesheet">
 <style>
-body{margin:0;font-family:Manrope,sans-serif;color:#141A2B}
+body{margin:0;font-family:'Schibsted Grotesk',sans-serif;color:#25272C}
 .scene{perspective:1200px;height:230px;cursor:pointer}
 .card{position:relative;width:100%;height:100%;transition:transform .45s;transform-style:preserve-3d}
 .card.flip{transform:rotateY(180deg)}
 .face{position:absolute;inset:0;backface-visibility:hidden;border-radius:18px;display:flex;flex-direction:column;
  align-items:center;justify-content:center;text-align:center;padding:24px;box-sizing:border-box}
-.front{background:#fff;border:2px solid #E2E6EF;font-size:24px;font-weight:800}
-.back{background:#F2F5FE;border:2px solid #2747D9;transform:rotateY(180deg);font-size:17px;line-height:1.5;color:#2A3350}
-.tag{margin-top:12px;font-size:12px;padding:2px 9px;border-radius:6px;border:1px solid #D5DBE7;color:#5A6275}
-.gen{border:0;background:#FFF3EC;color:#9A3412;font-weight:700}
+.front{background:#fff;border:1px solid #DDE1E6;font-size:24px;font-weight:800;
+ background-image:linear-gradient(#E25B5B,#E25B5B);background-size:100% 2px;background-position:0 34px;background-repeat:no-repeat}
+.back{background:#FFFCEB;border:1px solid #E9D96A;transform:rotateY(180deg);font-family:'Literata',Georgia,serif;
+ font-size:18px;line-height:1.6;color:#25272C}
+.tag{margin-top:12px;font-family:'Schibsted Grotesk',sans-serif;font-size:12px;font-weight:700;padding:2px 9px;border-radius:6px;background:#E9ECF8;color:#23399B}
+.gen{border:0;background:#FFF3EC;color:#9A3412;font-weight:700;font-family:'Schibsted Grotesk',sans-serif}
 .bar{display:flex;gap:8px;margin-top:12px;align-items:center}
-button{flex:1;font:inherit;font-weight:700;min-height:44px;border-radius:10px;border:1px solid #D5DBE7;background:#fff;color:#141A2B;cursor:pointer}
-button.primary{background:#2747D9;border-color:#2747D9;color:#fff}
+button{flex:1;font:inherit;font-weight:700;min-height:44px;border-radius:999px;border:1px solid #CDD2D9;background:#fff;color:#25272C;cursor:pointer}
+button.primary{background:#23399B;border-color:#23399B;color:#fff}
+button:focus-visible{outline:3px solid #FFE45C;outline-offset:2px}
 button:disabled{opacity:.4;cursor:default}
-.count{font-size:13px;color:#5A6275;min-width:70px;text-align:center}
+.count{font-size:13px;color:#5D6370;min-width:70px;text-align:center}
 </style></head><body>
 <div class="scene" id="scene" title="Çevirmek için tıkla"><div class="card" id="card">
 <div class="face front" id="front"></div><div class="face back"><div id="back"></div><span class="tag" id="tag"></span></div>
@@ -334,7 +415,7 @@ function show() {
   const tag = $("tag");
   if (c.source) { tag.textContent = c.source.file + " · s. " + c.source.page; tag.className = "tag"; }
   else if (allGeneral) { tag.textContent = ""; tag.className = ""; }
-  else { tag.textContent = "Model bilgisi · kontrol et"; tag.className = "tag gen"; }
+  else { tag.textContent = "Model bilgisi, kontrol et"; tag.className = "tag gen"; }
   $("count").textContent = (i + 1) + " / " + cards.length;
   $("prev").disabled = i === 0; $("next").disabled = i === cards.length - 1;
 }
@@ -390,32 +471,33 @@ def _js_data(value) -> str:
 
 
 CORNELL_HTML = """<!doctype html><html><head><meta charset="utf-8">
-<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;700;800&family=Literata:opsz,wght@7..72,400;7..72,600&display=swap" rel="stylesheet">
 <style>
-body{margin:0;font-family:Manrope,sans-serif;color:#141A2B}
+body{margin:0;font-family:'Schibsted Grotesk',sans-serif;color:#25272C}
 .bar{display:flex;gap:8px;align-items:center;margin-bottom:10px}
-.bar span{font-size:13px;color:#5A6275}
-button{font:inherit;font-weight:700;min-height:38px;padding:0 14px;border-radius:10px;border:1px solid #D5DBE7;
- background:#fff;color:#141A2B;cursor:pointer}
-button.on{background:#2747D9;border-color:#2747D9;color:#fff}
-.page{border:1px solid #E2E6EF;border-radius:14px;overflow:hidden;background:#fff}
-.row{display:grid;grid-template-columns:30% 70%;border-bottom:1px solid #E2E6EF}
-.cue{padding:12px 14px;font-weight:800;font-size:15px;border-right:2px solid #2747D9;background:#F8F9FC}
-.note{padding:12px 14px;font-size:15px;line-height:1.55;color:#2A3350;cursor:default}
-.head .cue,.head .note{font-size:11px;letter-spacing:.06em;color:#2747D9;font-weight:800;padding:8px 14px}
-.tag{display:inline-block;margin-top:6px;font-size:12px;padding:1px 8px;border-radius:6px;border:1px solid #D5DBE7;color:#5A6275}
-.gen{border:0;background:#FFF3EC;color:#9A3412;font-weight:700}
-.hide .note.closed{color:transparent;background:repeating-linear-gradient(90deg,#EEF1F7 0 12px,#F5F7FB 12px 24px);cursor:pointer}
+.bar span{font-size:13px;color:#5D6370}
+button{font:inherit;font-weight:700;min-height:40px;padding:0 16px;border-radius:999px;border:1px solid #CDD2D9;
+ background:#fff;color:#25272C;cursor:pointer}
+button.on{background:#FFE45C;border-color:#E9D96A;color:#25272C}
+button:focus-visible{outline:3px solid #FFE45C;outline-offset:2px}
+.page{border:1px solid #DDE1E6;border-radius:14px;overflow:hidden;background:#fff}
+.row{display:grid;grid-template-columns:30% 70%;border-bottom:1px solid #DDE1E6}
+.cue{padding:12px 14px;font-weight:700;font-size:15px;border-right:2px solid #E25B5B;color:#23399B}
+.note{padding:12px 16px;font-family:'Literata',Georgia,serif;font-size:16px;line-height:1.65;color:#25272C;cursor:default}
+.head .cue,.head .note{font-family:'Schibsted Grotesk',sans-serif;font-size:13px;color:#5D6370;font-weight:600;padding:8px 14px}
+.tag{display:inline-block;margin-top:6px;font-family:'Schibsted Grotesk',sans-serif;font-size:12px;font-weight:700;padding:1px 8px;border-radius:6px;background:#E9ECF8;color:#23399B}
+.gen{border:0;background:#FFF3EC;color:#9A3412;font-weight:700;font-family:'Schibsted Grotesk',sans-serif}
+.hide .note.closed{color:transparent;background:repeating-linear-gradient(90deg,#EEF0F3 0 12px,#F5F7FB 12px 24px);cursor:pointer}
 .hide .note.closed .tag{visibility:hidden}
-.sum{padding:12px 14px;border-top:2px solid #2747D9}
-.sum b{display:block;font-size:11px;letter-spacing:.06em;color:#2747D9;margin-bottom:4px}
-.sum div{font-size:15px;line-height:1.55}
+.sum{padding:12px 16px;border-top:2px solid #E25B5B}
+.sum b{display:block;font-size:13px;font-weight:600;color:#5D6370;margin-bottom:4px}
+.sum div{font-family:'Literata',Georgia,serif;font-size:16px;line-height:1.65}
 </style></head><body>
 <div class="bar"><button id="toggle">Notları gizle (kendini test et)</button><span id="hint"></span></div>
 <div class="page" id="page">
- <div class="row head"><div class="cue">İPUÇLARI / SORULAR</div><div class="note">NOTLAR</div></div>
+ <div class="row head"><div class="cue">Sorular</div><div class="note">Notlar</div></div>
  <div id="rows"></div>
- <div class="sum"><b>ÖZET</b><div id="sum"></div></div>
+ <div class="sum"><b>Özet</b><div id="sum"></div></div>
 </div>
 <script>
 const data = __DATA__;
@@ -427,7 +509,7 @@ data.rows.forEach((r) => {
   const text = document.createElement("div"); text.textContent = r.note;
   const tag = document.createElement("span");
   if (r.source) { tag.className = "tag"; tag.textContent = r.source.file + " · s. " + r.source.page; }
-  else if (!data.rows.every((x) => !x.source)) { tag.className = "tag gen"; tag.textContent = "Model bilgisi · kontrol et"; }
+  else if (!data.rows.every((x) => !x.source)) { tag.className = "tag gen"; tag.textContent = "Model bilgisi, kontrol et"; }
   note.append(text, tag);
   note.onclick = () => note.classList.remove("closed");
   row.append(cue, note); $("rows").append(row);
@@ -456,20 +538,20 @@ def render_cornell(note: dict) -> None:
 
 
 MINDMAP_HTML = """<!doctype html><html><head><meta charset="utf-8">
-<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;700;800&family=Literata:opsz,wght@7..72,400;7..72,600&display=swap" rel="stylesheet">
 <style>
-body{margin:0;font-family:Manrope,sans-serif;color:#141A2B;overflow:hidden}
+body{margin:0;font-family:'Schibsted Grotesk',sans-serif;color:#25272C;overflow:hidden}
 #wrap{transform-origin:top left}
 #map{position:relative;display:flex;align-items:center;gap:36px;padding:10px 4px;width:1100px}
 svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible}
 .side{flex:1;display:flex;flex-direction:column;gap:14px;position:relative;z-index:1}
 .group{display:flex;align-items:center;gap:30px}
 .left .group{flex-direction:row-reverse}
-.center{flex:none;max-width:150px;padding:14px 16px;border-radius:16px;background:#141A2B;color:#fff;
+.center{flex:none;max-width:150px;padding:14px 16px;border-radius:16px;background:#25272C;color:#fff;
  font-weight:800;font-size:16px;text-align:center;position:relative;z-index:1}
 .branch{flex:none;width:130px;padding:8px 10px;border-radius:12px;color:#fff;font-weight:800;font-size:13.5px;text-align:center}
 .kids{display:flex;flex-direction:column;gap:5px;flex:1}
-.kid{padding:5px 9px;border-radius:9px;background:#F8F9FC;border:1px solid #E2E6EF;font-size:12.5px;line-height:1.35}
+.kid{padding:5px 9px;border-radius:9px;background:#F7F8FA;border:1px solid #DDE1E6;font-size:12.5px;line-height:1.35}
 .left .kid{text-align:right}
 .src{display:block;font-size:10.5px;font-weight:600;opacity:.85;margin-top:2px}
 </style></head><body>
@@ -477,7 +559,7 @@ svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflo
 <div class="center" id="C"></div><div class="side right" id="R"></div></div></div>
 <script>
 const data = __DATA__;
-const colors = ["#2747D9","#B4441A","#166534","#6B21A8","#8A5A00","#0F766E","#B42318"];
+const colors = ["#23399B","#B4441A","#166534","#6B21A8","#8A5A00","#0F766E","#B42318"];
 const $ = (id) => document.getElementById(id);
 $("C").textContent = data.center;
 const half = Math.ceil(data.branches.length / 2);
@@ -543,21 +625,21 @@ def render_mind_map(mind_map: dict, height: int = 560) -> None:
 
 
 POMODORO_HTML = """<!doctype html><html><head><meta charset="utf-8">
-<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;700;800&family=Literata:opsz,wght@7..72,400;7..72,600&display=swap" rel="stylesheet">
 <style>
-body{margin:0;font-family:Manrope,sans-serif;color:#141A2B}
-.box{border:1px solid #E2E6EF;border-radius:14px;padding:10px 12px;background:#fff}
+body{margin:0;font-family:'Schibsted Grotesk',sans-serif;color:#25272C}
+.box{border:1px solid #DDE1E6;border-radius:14px;padding:10px 12px;background:#fff}
 .top{display:flex;justify-content:space-between;align-items:baseline}
-.t{font-size:11px;font-weight:800;letter-spacing:.06em;color:#5A6275}
-.done{font-size:12px;color:#5A6275}
+.t{font-size:11px;font-weight:800;letter-spacing:.06em;color:#5D6370}
+.done{font-size:12px;color:#5D6370}
 .time{font-size:30px;font-weight:800;letter-spacing:-.02em;margin:2px 0 8px}
 .brk .time{color:#166534}
 .row{display:flex;gap:6px}
-button{flex:1;font:inherit;font-weight:700;font-size:13px;min-height:34px;border-radius:9px;border:1px solid #D5DBE7;
- background:#fff;color:#141A2B;cursor:pointer}
-button.go{background:#2747D9;border-color:#2747D9;color:#fff}
+button{flex:1;font:inherit;font-weight:700;font-size:13px;min-height:34px;border-radius:9px;border:1px solid #CDD2D9;
+ background:#fff;color:#25272C;cursor:pointer}
+button.go{background:#23399B;border-color:#23399B;color:#fff}
 </style></head><body>
-<div class="box" id="box"><div class="top"><span class="t" id="mode">ODAK · 25 DK</span>
+<div class="box" id="box"><div class="top"><span class="t" id="mode">Odak, 25 dk</span>
 <span class="done" id="done"></span></div>
 <div class="time" id="time">25:00</div>
 <div class="row"><button class="go" id="start">Başla</button><button id="reset">Sıfırla</button>
@@ -587,7 +669,7 @@ function render() {
   const left = remaining();
   if (s.end && left === 0) { beep(); next(); store.set(s); return render(); }
   $("time").textContent = String(Math.floor(left / 60)).padStart(2, "0") + ":" + String(left % 60).padStart(2, "0");
-  const labels = { focus: "ODAK · 25 DK", short: "KISA MOLA · 5 DK", long: "UZUN MOLA · 15 DK" };
+  const labels = { focus: "Odak, 25 dk", short: "Kısa mola, 5 dk", long: "Uzun mola, 15 dk" };
   $("mode").textContent = labels[s.phase];
   $("box").className = s.phase === "focus" ? "box" : "box brk";
   $("done").textContent = "Bugün " + s.count + " pomodoro";

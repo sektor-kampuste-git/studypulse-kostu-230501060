@@ -40,6 +40,7 @@ from studypulse.storage.supabase_repo import SupabaseRepository  # noqa: E402
 from studypulse.tracing import TracingClient, trace_dir_from_env  # noqa: E402
 from ui.components import (  # noqa: E402
     CSS,
+    doc_tile,
     GENERAL_BANNER,
     course_color,
     legacy_summary_markdown,
@@ -142,16 +143,33 @@ def flash_messages() -> None:
 
 
 # --- Giriş sayfası ----------------------------------------------------------------
+LANDING_SAMPLE = """
+<div class="sp-sample">
+  <div class="sp-sample-page">
+    <div class="sp-sample-cue">Lenz yasası neden eksi işaretli?</div>
+    <div class="sp-sample-note">İndüklenen akım, kendisini oluşturan
+      <span class="sp-hl">akı değişimine karşı koyacak</span> yönde akar.
+      <span class="sp-tag">faraday yasası.pdf, s. 11</span></div>
+  </div>
+  <div class="sp-sample-q">
+    <div>Akı artarken indüklenen akımın manyetik alanı nasıl yönelir?</div>
+    <div class="sp-sample-opt"><span class="sp-ok">B</span> Akı artışına karşı yönde</div>
+    <div class="sp-sample-opt dim">A&nbsp; Akıyla aynı yönde</div>
+  </div>
+</div>"""
+
+
 def landing() -> None:
     """Giriş yapılmamışken: kısa tanıtım, giriş formu ve girişsiz deneme."""
     render_brand()
     left, right = st.columns([1.3, 1], gap="large")
     with left:
         st.markdown(
-            '<div class="sp-h1">PDF\'ini yükle, gerisini StudyPulse hazırlasın.</div>'
-            '<div class="sp-small">Ders notunu yükle, seç; sayfa kaynaklı özet, sınav ve bilgi kartı '
-            "tek tıkla hazır. Asistana her şeyi sor. Ders programın ve sınav takvimin hep yanında; "
-            "her gün 10 İngilizce soruyla serini koru.</div>",
+            '<div class="sp-h1">Hocanın PDF\'i, senin çalışma defterin.</div>'
+            '<div class="sp-small" style="max-width:56ch">Notunu yükle; özet, sınav, bilgi kartı, Cornell notu '
+            "ve zihin haritası o nottan, hangi sayfadan geldiği yazılı olarak hazırlanır. Sınavı çözünce "
+            "hangi konuda zayıf olduğunu görürsün.</div>"
+            + LANDING_SAMPLE,
             unsafe_allow_html=True,
         )
     with right, st.container(border=True):
@@ -225,16 +243,16 @@ with st.sidebar:
                     st.warning(str(err))
 
     current_page = ss.get("page", "work")
-    with st.expander(f"Kitaplığım · {len(docs)} belge", expanded=doc is not None or len(docs) <= 3):
+    with st.expander(f"Kitaplığım ({len(docs)})", expanded=doc is not None or len(docs) <= 3):
         if not docs:
             st.caption("Henüz belge yok. **+ PDF yükle** ile başla.")
         for key, d in doc_keys.items():
             active = current_page == "work" and ss.get("doc_key") == key
             with st.container(key=f"{'navon' if active else 'nav'}_doc{hashlib.md5(key.encode()).hexdigest()[:10]}"):
-                if st.button(f"{d.file} · {d.pages} sf.", key=f"doc-{key}", width="stretch"):
+                if st.button(f"{d.file}  ({d.pages} sf.)", key=f"doc-{key}", width="stretch"):
                     go("work", doc_key=key)
 
-    st.markdown('<div class="sp-label">ÇALIŞ</div>', unsafe_allow_html=True)
+    st.markdown('<div class="sp-label">Çalış</div>', unsafe_allow_html=True)
     for page_key, label in [("work", "Belgesiz çalış (genel bilgi)"), ("assistant", "Asistan"),
                             ("report", "Zayıf konularım")]:
         active = current_page == page_key and (page_key != "work" or doc is None)
@@ -242,7 +260,7 @@ with st.sidebar:
             if st.button(label, key=f"navbtn-{page_key}", width="stretch"):
                 go(page_key, doc_key=None) if page_key == "work" else go(page_key)
 
-    st.markdown('<div class="sp-label">ODAK · POMODORO</div>', unsafe_allow_html=True)
+    st.markdown('<div class="sp-label">Pomodoro</div>', unsafe_allow_html=True)
     render_pomodoro()
 
     render_english_box(streak, today)
@@ -430,6 +448,25 @@ def repo_course(course_id: str):
     return next(c for c in repo.list_courses() if c.id == course_id)
 
 
+def library_cards(limit: int = 8) -> None:
+    """Kitaplıktaki belgeler kart olarak: her belgenin kendi renkli baş harfi; tıklayınca açılır."""
+    if not docs:
+        st.markdown('<div class="sp-small">Kitaplığın boş. Soldan <b>+ PDF yükle</b> ile ilk notunu ekle; '
+                    "özet, sınav ve kartlar o nottan, sayfa kaynağıyla hazırlanır.</div>", unsafe_allow_html=True)
+        return
+    items = list(doc_keys.items())[:limit]
+    for start in range(0, len(items), 4):
+        cols = st.columns(4)
+        for col, (key, d) in zip(cols, items[start:start + 4]):
+            with col, st.container(border=True):
+                st.markdown(f'<div class="sp-doccard">{doc_tile(d.file)}<b>{html.escape(d.file)}</b>'
+                            f'<span class="sp-small">{d.pages} sayfa</span></div>', unsafe_allow_html=True)
+                if st.button("Çalış", key=f"card-{key}", width="stretch"):
+                    go("work", doc_key=key)
+    if len(doc_keys) > limit:
+        st.caption(f"Kitaplığında {len(doc_keys)} belge var; hepsi soldaki Kitaplığım listesinde.")
+
+
 def page_work() -> None:
     current = ss.get("doc_key") if doc else None
     if ss.get("output_doc") != current:  # belge değişince önceki çıktı gösterilmez
@@ -439,8 +476,9 @@ def page_work() -> None:
         service.use_document(repo, doc)
         head, delete = st.columns([6, 1], vertical_alignment="center")
         head.markdown(
-            f'<div class="sp-date">Seçili belge</div><div class="sp-h1">{html.escape(doc.file)}</div>'
-            f'<div class="sp-small">{doc.pages} sayfa · çıktılar bu belgeye dayanır ve sayfa kaynağı gösterir</div>',
+            f'<div class="sp-docrow">{doc_tile(doc.file, 52)}<div><div class="sp-h1" style="margin:0">'
+            f'{html.escape(doc.file)}</div><div class="sp-small">{doc.pages} sayfa. Çıktılar bu belgeye '
+            "dayanır ve sayfa kaynağı gösterir.</div></div></div>",
             unsafe_allow_html=True,
         )
         with delete, st.popover("Sil"):
@@ -452,13 +490,13 @@ def page_work() -> None:
         service.use_general()
         st.markdown(
             f'<div class="sp-date">{WEEKDAYS[today.weekday()]}, {today.day} {MONTHS[today.month - 1]}</div>'
-            '<div class="sp-h1">Merhaba, ne çalışıyoruz?</div>'
-            '<div class="sp-small">Soldan bir PDF seç ya da yükle. Belge seçmeden bir konu yazarsan '
-            "sınav ve kartlar genel bilgiyle hazırlanır.</div>",
+            '<div class="sp-h1">Bugün hangi notu bitiriyoruz?</div>',
             unsafe_allow_html=True,
         )
-        st.markdown('<div class="sp-warn">Belge seçili değil: çıktılar "Model bilgisi · kontrol et" '
-                    "etiketiyle gelir.</div>", unsafe_allow_html=True)
+        library_cards()
+        st.markdown('<div class="sp-label">Ya da belge seçmeden bir konu çalış</div>'
+                    '<div class="sp-warn">Belgesiz çıktılar modelin genel bilgisine dayanır; '
+                    "önemli bilgileri ders kaynağınla karşılaştır.</div>", unsafe_allow_html=True)
 
     pending = ss.pop("pending_action", None)  # "Zayıf konularım"dan gelen "bu konudan sınav"
     with st.container(border=True):
@@ -552,7 +590,7 @@ def page_report() -> None:
     with st.container(border=True):
         render_weak_topics(stats[:15])
     if weak:
-        st.markdown('<div class="sp-label">TEKRAR ET</div>', unsafe_allow_html=True)
+        st.markdown('<div class="sp-label">Tekrar et</div>', unsafe_allow_html=True)
         for s in weak[:5]:
             if st.button(f"{s.topic} konusundan yeni sınav", key=f"weak-{s.topic}", width="stretch"):
                 key = s.doc_key if s.doc_key in doc_keys else None
@@ -753,7 +791,7 @@ def materials_panel() -> None:
             st.caption("Hazırladığın özet, sınav, kart, Cornell notu ve zihin haritaları burada durur.")
             return
         for kind, label, group in groups:
-            with st.expander(f"{label} · {len(group)}"):
+            with st.expander(f"{label} ({len(group)})"):
                 # 3'ten fazla materyal varsa her grup kendi içinde kaydırılır (sağda kaydırma çubuğu)
                 height = 160 if len(group) > PANEL_LIMIT else "content"
                 with st.container(height=height, border=False, key=f"matlist_{kind}"):

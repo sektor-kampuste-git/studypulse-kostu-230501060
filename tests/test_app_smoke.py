@@ -56,7 +56,7 @@ def test_new_study_method_buttons_and_pomodoro(app):
     labels = {b.label for b in app.button}
     assert {"Cornell notu", "Zihin haritası", "Özet hazırla", "Sınav hazırla"} <= labels
     text = " ".join(m.value for m in app.sidebar.markdown)
-    assert "POMODORO" in text
+    assert "Pomodoro" in text
 
 
 def _fake_complete(self, messages, *, json_mode=False):
