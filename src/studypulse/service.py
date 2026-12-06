@@ -20,7 +20,7 @@ from dataclasses import dataclass, field
 from datetime import date, time
 
 from studypulse.features.chat import ask
-from studypulse.features.english import Streak, english_streak, generate_english_quiz
+from studypulse.features.english import DailyQuizCache, Streak, english_streak, generate_english_quiz
 from studypulse.features.flashcards import generate_flashcards
 from studypulse.features.general import general_answer, general_flashcards
 from studypulse.features.methods import generate_cornell, generate_mind_map
@@ -46,6 +46,7 @@ from studypulse.storage import Course, Exam, Repository, ScheduleEntry
 from studypulse.storage.vector import CourseVectorStore
 
 LIBRARY_NAME = "Kitaplığım"
+DAILY_ENGLISH = DailyQuizCache()  # süreç genelinde paylaşılır: aynı seviyeye günde aynı 10 soru
 
 
 def routed(name: str):
@@ -342,8 +343,8 @@ class StudyService:
     # İngilizce ve alev --------------------------------------------------------------------
     @routed("ingilizce")
     def english_quiz(self, level: str, day: date) -> StructuredResult[Quiz]:
-        """Günün 10 İngilizce sorusu."""
-        return generate_english_quiz(self._client, level, day)
+        """Günün 10 İngilizce sorusu; seviye başına günde bir kez üretilir, herkese aynısı verilir."""
+        return DAILY_ENGLISH.get(level, day, lambda: generate_english_quiz(self._client, level, day))
 
     @staticmethod
     def submit_english(

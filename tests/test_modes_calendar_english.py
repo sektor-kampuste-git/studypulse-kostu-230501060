@@ -157,3 +157,22 @@ def test_quiz_asking_about_document_author_is_rejected(sample_pdf_bytes):
     service, llm, _, _ = notes_service([json.dumps(bad), quiz_json(10, source=src)], sample_pdf_bytes)
     result = service.quiz("", check=False)
     assert len(result.calls) == 2 and "üstverisini" in llm.received[1][-1]["content"]
+
+
+def test_english_questions_are_generated_once_per_level_per_day():
+    from datetime import timedelta
+
+    from studypulse.features.english import DailyQuizCache
+
+    cache = DailyQuizCache()
+    calls = []
+
+    def produce(tag):
+        return lambda: calls.append(tag) or tag
+
+    assert cache.get("A2", TODAY, produce("a")) == "a"
+    assert cache.get("A2", TODAY, produce("b")) == "a"      # aynı gün, aynı seviye: yeniden üretilmez
+    assert cache.get("C1", TODAY, produce("c")) == "c"      # başka seviye ayrı
+    tomorrow = TODAY + timedelta(days=1)
+    assert cache.get("A2", tomorrow, produce("d")) == "d"   # ertesi gün yeni sorular
+    assert calls == ["a", "c", "d"] and len(cache) == 1     # dünün kayıtları silindi

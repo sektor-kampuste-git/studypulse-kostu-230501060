@@ -161,11 +161,11 @@ Aynı kod yalnızca ayar dosyası değiştirilerek iki sağlayıcıda çalışı
 | Cornell notu | 1.100 | 700 | $0,0006 |
 | Zihin haritası | 950 | 350 | $0,0004 |
 
-**1.000 aktif kullanıcı / ay:** ≈ **$144** (kullanıcı başına günde 3 asistan sorusu, 0,5 sınav, 0,3 özet, 0,3 kart seti, 0,1 Cornell, 0,1 harita, 0,7 İngilizce testi + ayda ~2 PDF gömme; varsayımlar betikte). Doğrulama çağrısı sınav maliyetini ~%30 artırır; bunu, yanlış cevap anahtarlı sorunun öğrenciye yanlış öğretmesini önlemek için kabul ettik. Token sayıları ilk eval koşusuyla güncellenecek (şu an gözleme dayalı tahmin).
+**1.000 aktif kullanıcı / ay:** ≈ **$112** (kullanıcı başına günde 3 asistan sorusu, 0,5 sınav, 0,3 özet, 0,3 kart seti, 0,1 Cornell, 0,1 harita, 0,7 İngilizce testi (önbellekten; seviye başına günde 1 üretim) + ayda ~2 PDF gömme; varsayımlar betikte). Doğrulama çağrısı sınav maliyetini ~%30 artırır; bunu, yanlış cevap anahtarlı sorunun öğrenciye yanlış öğretmesini önlemek için kabul ettik. Token sayıları ilk eval koşusuyla güncellenecek (şu an gözleme dayalı tahmin).
 
-**ROI:** `python scripts/roi_hesapla.py` (formül ders reposu `week9/roi_hesapla.py`): 1.000 öğrenci, aylık 39.000 hazırlık isteği, net ≈ **$52.181**/ay, geri ödeme < 1 ay; varsayımlar ve dürüst okuması [`docs/kullanim_senaryosu.md`](docs/kullanim_senaryosu.md) §5 (tasarruf öğrenci saatidir, kasaya giren para değil).
+**ROI:** `python scripts/roi_hesapla.py` (formül ders reposu `week9/roi_hesapla.py`): 1.000 öğrenci, aylık 39.000 hazırlık isteği, net ≈ **$52.213**/ay, geri ödeme < 1 ay; varsayımlar ve dürüst okuması [`docs/kullanim_senaryosu.md`](docs/kullanim_senaryosu.md) §5 (tasarruf öğrenci saatidir, kasaya giren para değil).
 
-**Kaldıraçlar:** kaydedilen çıktıların tekrar açılması bedava; belgede ilgili bölüm yoksa kaynaklı çağrı yapılmaz; en ucuz model birincil, pahalı model yalnızca yedek; `max_tokens` ve bağlam sınırı. Değerlendirilip henüz uygulanmayan: aynı belge + konu için özet önbelleği, Gemini bağlam önbelleği.
+**Kaldıraçlar:** günün İngilizce soruları seviye başına günde bir kez üretilir ve o gün herkese aynısı verilir (1.000 kullanıcıda günde ~700 çağrı yerine 4 çağrı; İngilizce maliyeti ~$32/ay → ~$0,2/ay); kaydedilen çıktıların tekrar açılması bedava; belgede ilgili bölüm yoksa kaynaklı çağrı yapılmaz; en ucuz model birincil, pahalı model yalnızca yedek; `max_tokens` ve bağlam sınırı. Değerlendirilip henüz uygulanmayan: aynı belge + konu için özet önbelleği, Gemini bağlam önbelleği.
 
 ## Güvenlik ve yönetişim
 

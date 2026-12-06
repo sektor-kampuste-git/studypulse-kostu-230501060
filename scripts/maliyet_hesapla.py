@@ -36,6 +36,7 @@ REQUESTS = {
 # 1.000 aktif kullanıcı için bir kullanıcının günlük ortalama kullanımı (varsayım)
 DAILY_USE = {"asistan": 3, "sinav": 0.5, "ozet": 0.3, "kart": 0.3, "ingilizce": 0.7, "cornell": 0.1, "harita": 0.1}
 EMBED_TOKENS_PER_USER_MONTH = 60_000  # ayda ~2 PDF (her biri ~30 sayfa) yükleme
+SHARED_DAILY = {"ingilizce": 4}  # kullanıcı sayısından bağımsız: seviye başına günde 1 üretim (önbellek)
 
 
 def cost(tokens_in: float, tokens_out: float) -> float:
@@ -60,8 +61,10 @@ def from_eval(path: Path) -> dict[str, tuple[int, int]]:
 def monthly_cost(requests: dict | None = None, users: int = 1_000) -> float:
     """``users`` aktif kullanıcı için aylık model + gömme maliyeti (USD)."""
     requests = requests or REQUESTS
-    per_user_day = sum(cost(*requests[k]) * n for k, n in DAILY_USE.items())
-    return per_user_day * 30 * users + users * EMBED_TOKENS_PER_USER_MONTH / 1e6 * PRICE_EMBED
+    per_user_day = sum(cost(*requests[k]) * n for k, n in DAILY_USE.items() if k not in SHARED_DAILY)
+    shared_day = sum(cost(*requests[k]) * n for k, n in SHARED_DAILY.items())
+    return ((per_user_day * users + shared_day) * 30
+            + users * EMBED_TOKENS_PER_USER_MONTH / 1e6 * PRICE_EMBED)
 
 
 def main(args: list[str]) -> None:
@@ -72,9 +75,9 @@ def main(args: list[str]) -> None:
     for name, (tin, tout) in requests.items():
         print(f"| {name} | {tin:,} | {tout:,} | ${cost(tin, tout):.5f} |")
 
-    per_user_day = sum(cost(*requests[k]) * n for k, n in DAILY_USE.items())
+    per_user_day = sum(cost(*requests[k]) * n for k, n in DAILY_USE.items() if k not in SHARED_DAILY)
     monthly = monthly_cost(requests)
-    print(f"\nKullanıcı başına günlük: ${per_user_day:.4f}")
+    print(f"\nKullanıcı başına günlük (İngilizce hariç, o önbellekten): ${per_user_day:.4f}")
     print(f"1.000 kullanıcı / ay (gömme dahil): ${monthly:,.2f}")
 
 

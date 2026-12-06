@@ -75,3 +75,29 @@ def english_streak(done_days: set[date], today: date) -> Streak:
     monday = today - timedelta(days=today.weekday())
     week = [(monday + timedelta(days=i), (monday + timedelta(days=i)) in done_days) for i in range(7)]
     return Streak(count, done_today, week)
+
+
+class DailyQuizCache:
+    """Günün İngilizce soruları seviye başına bir kez üretilir, o gün herkese aynısı verilir.
+
+    Önbellek kaldıracı: 1.000 kullanıcı için günde ~700 model çağrısı yerine seviye başına 1 çağrı
+    (4 seviye → günde 4 çağrı). Yalnızca bugünün kayıtları tutulur. Aynı anda iki kullanıcı isterse
+    üretim bir kez yapılır (kilit). Süreç yeniden başlarsa ilk istekte yeniden üretilir.
+    """
+
+    def __init__(self) -> None:
+        import threading
+
+        self._items: dict[tuple[str, date], object] = {}
+        self._lock = threading.Lock()
+
+    def get(self, level: str, day: date, produce):
+        """Önbellekte varsa onu, yoksa ``produce()`` sonucunu döndürür ve saklar."""
+        with self._lock:
+            self._items = {k: v for k, v in self._items.items() if k[1] == day}  # dünkü kayıtlar silinir
+            if (level, day) not in self._items:
+                self._items[(level, day)] = produce()
+            return self._items[(level, day)]
+
+    def __len__(self) -> int:
+        return len(self._items)

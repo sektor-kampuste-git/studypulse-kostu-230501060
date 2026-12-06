@@ -60,13 +60,13 @@
 | Kalem | Aylık USD |
 |---|---:|
 | **Tasarruf** (39.000 hazırlık isteği × 28 dk = 18.200 öğrenci saati × $3) | **$54.600** |
-| Token (model + gömme, 1.000 kullanıcı) | −$144 |
+| Token (model + gömme, 1.000 kullanıcı) | −$112 |
 | Hata maliyeti (%10 × $0,5) | −$1.950 |
 | Bakım (20 sa × $15) | −$300 |
 | Platform (Supabase Pro) | −$25 |
-| **Net** | **$52.181** |
+| **Net** | **$52.213** |
 
-- Kurulum ~$1.200 (80 saat) → geri ödeme < 1 ay. **Duyarlılık:** hata oranı %40 olsa bile net $46.331; başa baş için öğrenci saatinin $0,13 değerinde olması yeter.
+- Kurulum ~$1.200 (80 saat) → geri ödeme < 1 ay. **Duyarlılık:** hata oranı %40 olsa bile net $46.363; başa baş için öğrenci saatinin $0,13 değerinde olması yeter.
 - **Dürüst okuma:** "tasarruf" öğrencinin zamanıdır, kimsenin kasasına giren para değildir; ödeyen taraf (ör. üniversite) için gerekçe öğrenci saatidir. Asıl risk maliyet değil, **öğrenme kaybıdır**: öğrenci kendi özetini çıkarmayınca daha az öğrenebilir. Bu yüzden Cornell'de "notları gizle" ve sınav → zayıf konu döngüsü aktif hatırlamaya yönlendirir. 18.200 saatin gerçek tasarruf olup olmadığı pilotta ölçülmelidir.
 
 ## 6. Değerlendirme (eval yok değil mi?)

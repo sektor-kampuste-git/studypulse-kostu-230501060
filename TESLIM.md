@@ -41,7 +41,7 @@
 
 ## Maliyet
 
-- İstek başına: $0,0004 (zihin haritası) – $0,0023 (10 soruluk sınav + doğrulama çağrısı) · aylık tahmin (1.000 kullanıcı, kullanıcı başına günde ~5 istek): ≈ $144 · kaldıraçlar: kaydedilen çıktıların bedava tekrar açılması, oturum içi okuma önbelleği, ilgisiz soruda kaynaklı çağrı yapılmaması, ölçümle en hızlı ve ucuz model ana (Groq), yedek başka sağlayıcıda yalnızca meşgulken, `max_tokens`, bağlam sınırı, `reasoning_effort=minimal`
+- İstek başına: $0,0004 (zihin haritası) – $0,0023 (10 soruluk sınav + doğrulama çağrısı) · aylık tahmin (1.000 kullanıcı, kullanıcı başına günde ~5 istek): ≈ $112 · kaldıraçlar: günün İngilizce soruları seviye başına günde bir kez üretilip herkese aynısı verilir, kaydedilen çıktıların bedava tekrar açılması, oturum içi okuma önbelleği, ilgisiz soruda kaynaklı çağrı yapılmaması, ölçümle en hızlı ve ucuz model ana (Groq), yedek başka sağlayıcıda yalnızca meşgulken, `max_tokens`, bağlam sınırı, `reasoning_effort=minimal`
 
 ## Güvenlik ve yönetişim
 
