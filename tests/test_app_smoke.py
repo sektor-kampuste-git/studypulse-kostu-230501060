@@ -36,7 +36,7 @@ def test_guest_mode_opens_home_with_panels(app):
     next(b for b in app.button if b.label == "Girişsiz dene").click().run()
     assert not app.exception
     text = " ".join(m.value for m in app.markdown) + " ".join(m.value for m in app.sidebar.markdown)
-    assert "ne çalışıyoruz" in text
+    assert "hangi notu bitiriyoruz" in text
     assert "Ders programı" in text and "Sınav takvimi" in text
     assert "Materyallerim" in text and "İNGİLİZCE" in text
     assert app.sidebar.expander[0].label.startswith("Kitaplığım")
