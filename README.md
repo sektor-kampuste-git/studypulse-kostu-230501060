@@ -74,6 +74,22 @@ flowchart LR
 - **Model kademesi:** ana model Groq `openai/gpt-oss-120b` (en hızlı ve en ucuz ölçülen); yedek Gemini `gemini-3.1-flash-lite` başka sağlayıcıda: ana model meşgul ya da hız sınırındaysa (429/5xx) istek hemen yedeğe geçer, kalıcı hatada (401 vb.) geçmez. PDF araması (gömme) Gemini `gemini-embedding-001`. Görev bazlı yönlendirme ile her görev ölçümle seçilen sağlayıcıda başlar (aşağıda "İki sağlayıcı").
 - **Bütçe:** her çağrıda `max_tokens`; bağlama en fazla 6 parça; en fazla 3 deneme; belgede ilgili bölüm yoksa kaynaklı çağrı hiç yapılmaz. Kaydedilen özet/sınav/kartlar tekrar açılınca model çağrılmaz.
 
+## Tasarım
+
+Görsel kimlik bir şablondan değil, kullanıcının masasından çıkarıldı: **kareli defter, tükenmez kalem, fosforlu kalem.**
+
+| Karar | Seçim | Gerekçe |
+|---|---|---|
+| Zemin | Kâğıt `#F5F7F8` üzerinde hafif kareli desen; içerik beyaz yapraklarda | Öğrencinin defteri; boş ekran bile "çalışma yeri" gibi durur |
+| Ana renk | Tükenmez mavisi `#23399B` | Sınav kâğıdına yazılan mavi kalem; bağlantılar, birincil düğmeler, sayfa kaynağı etiketleri |
+| Vurgu | Fosforlu sarı `#FFE45C`, yeşil `#C6F27A`, pembe `#FFB3C7` | **Yalnızca durum için**: aktif belge, yaklaşan sınav, doğru / yanlış cevap. Özetteki kalın terimler fosforlu kalemle çizilmiş gibi görünür |
+| Çizgi | Defter kenar kırmızısı `#E25B5B` | Cornell sayfasının ayırıcısı, asistan cevabının kenarı, bilgi kartının çizgisi |
+| Yazı | Arayüz **Schibsted Grotesk**, okunan metin **Literata** | Araç ile okuma ayrı: özet, Cornell notu, kart arkası ve cevaplar kitap yazı tipinde, uzun okumada yormaz |
+| Logo | Nabız (EKG) çizgisi + grafit "StudyPulse" | Ürün adındaki "pulse"; çalışma ritmi |
+| Belgeler | Her belge adına göre sabit renkte bir baş harf kutusu | Kitaplıkta göz belgeyi rengiyle bulur |
+
+Bilerek kaçınılanlar: geçişli (gradient) arka planlar, parıltı / yıldız simgeleri, emoji, BÜYÜK HARF etiketler, her şeyin aynı gölgeli kart olması. Hareket yalnızca kullanıcının eylemine cevap olarak var (kart çevirme, pencere açılması); `prefers-reduced-motion` açıksa giriş sayfasındaki eğik örnekler düzleşir. Klavye odağı fosforlu sarı çerçeveyle görünür.
+
 ## Kurulum ve çalıştırma
 
 ```bash
@@ -178,6 +194,7 @@ Ajanın hataları ve düzeltmeleri:
 
 | Tarih | Ne oldu | Neden | Düzeltme |
 |---|---|---|---|
+| 7 Ara 2026 | Tasarım değişikliğinden sonra CI iki kez kırmızı oldu | Arayüz duman testi eski ana sayfa başlığını ("ne çalışıyoruz") ve büyük harf "İNGİLİZCE" etiketini bekliyordu; ajan metinleri değiştirirken testleri tek tek aradı, hepsini birden kontrol etmedi | Testler yeni metinlere güncellendi; metin değişikliğinden önce testlerdeki bütün metin beklentileri birlikte taranıyor |
 | 3 Ara 2026 | Sınav hazırlamak 140 sn sürdü; kartlar bazen 15-20 sn | İz kaydı (`scripts/iz_goster.py --ayrinti`) gösterdi: eski düzende yedek model `gemini-3-flash-preview` çağrı başına 70-135 sn yanıt verdi ve şemaya uymayan çıktı 3 kez yeniden denendi. Groq'a geçince tek kart isteği yine 17 sn sürdü: ücretsiz katmanın dakikada 8K token sınırına art arda işlemlerde takılınca OpenAI SDK'sı 429'u sessizce bekleyerek tekrar deniyordu | Ana model Groq (sınav ~3-9 sn); yedek varsa SDK beklemiyor, istek hemen diğer sağlayıcıya geçiyor; her yeniden denemenin nedeni artık izde görünüyor; kart sayısı 12 → 10. Kalan risk README "Sınırlar"da |
 | 3 Ara 2026 | README'de "arayüzde yapay zekâ bildirimi ve kişisel veri uyarısı var" yazıyordu ama arayüzde ikisi de yoktu | Ajan yönetişim bölümünü yazarken planlananı yapılmış gibi yazdı; hocanın belgeleri satır satır karşılaştırılırken fark edildi | Bildirim (giriş ekranı, sol panel, her çıktının altı), yükleme uyarısı ve 18 yaş onayı eklendi; README iddiaları koda göre yeniden kontrol edildi |
 | 3 Ara 2026 | `0feac9b` ("feat(db): sınav takvimi…") commit'i, başlığıyla ilgisiz 5 dosya silmiş görünüyor (`daily.py`, `question_bank.py` ve testleri) | Silme kararı bir önceki `472b98f` ("refactor!: … ders başına günlük test kaldırıldı") commit'ine aitti; ajan iki commit'i art arda hazırlarken silinen dosyaları yanlış commit'e ekledi. Kod kaybı yok: silinen özellik bilinçli olarak kaldırılmıştı, testler geçiyor | Paylaşılan `main` geçmişi yeniden yazılmadı (force push yok), durum burada belgelendi. Ajan artık her commit öncesi `git status` / `git diff --cached --stat` ile içeriği commit başlığıyla karşılaştırıyor |
