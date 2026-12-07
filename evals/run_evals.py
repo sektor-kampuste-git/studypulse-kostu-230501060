@@ -33,6 +33,7 @@ from checks import _text_of, check  # noqa: E402
 from hakem import judge, judge_client  # noqa: E402
 
 from studypulse.config import Settings  # noqa: E402
+from studypulse.llm import ProviderError  # noqa: E402
 from studypulse.llm.openai_compat import build_clients, build_router  # noqa: E402
 from studypulse.rag import OpenAICompatibleEmbedder  # noqa: E402
 from studypulse.service import StudyService  # noqa: E402
@@ -59,6 +60,29 @@ class CountingClient:
         return response
 
 
+class PatientClient:
+    """Tek sağlayıcı karşılaştırmasında hız sınırına (429) takılınca bekleyip yeniden dener.
+
+    Uygulamada 429 olunca istek yedeğe geçer; karşılaştırmada yedek kapalı olduğu için beklemek
+    gerekir (Groq ücretsiz katmanı dakikada 8K token). Beklenen süre ``waited`` içinde toplanır ve
+    vakanın süresinden çıkarılır, böylece hız karşılaştırması bekleme yüzünden bozulmaz.
+    """
+
+    def __init__(self, inner, wait_s: float = 20.0, tries: int = 6) -> None:
+        self.inner, self.wait_s, self.tries, self.waited = inner, wait_s, tries, 0.0
+
+    def complete(self, messages, *, json_mode=False):
+        for attempt in range(self.tries):
+            try:
+                return self.inner.complete(messages, json_mode=json_mode)
+            except ProviderError as err:
+                if err.status != 429 or attempt == self.tries - 1:
+                    raise
+                time.sleep(self.wait_s)
+                self.waited += self.wait_s
+        raise AssertionError("ulaşılamaz")
+
+
 def build_service(settings: Settings, provider: str | None = None) -> tuple[StudyService, CountingClient]:
     """``provider`` None ise uygulamadaki gibi (yönlendirme + yedek); "ana"/"yedek" ise yalnızca o."""
     if provider is None:
@@ -67,7 +91,7 @@ def build_service(settings: Settings, provider: str | None = None) -> tuple[Stud
         clients = build_clients(settings)
         if provider == "yedek" and len(clients) < 2:
             raise SystemExit("--saglayici=yedek için LLM_FALLBACK_MODEL tanımlı olmalı")
-        inner = clients[0] if provider == "ana" else clients[1]
+        inner = PatientClient(clients[0] if provider == "ana" else clients[1])
     counter = CountingClient(inner)
     return StudyService(counter, OpenAICompatibleEmbedder(settings)), counter
 
@@ -122,6 +146,7 @@ def main(selected: list[str]) -> int:
         before_in, before_out = counter.tokens_in, counter.tokens_out
         counter.models = set()
         started = time.perf_counter()
+        waited_before = getattr(counter.inner, "waited", 0.0)
         output, error = None, None
         try:
             output = run_case(case, service, repo, docs)
@@ -141,7 +166,8 @@ def main(selected: list[str]) -> int:
             "id": case["id"], "tur": case["tur"], "zorlayici": case.get("zorlayici", False),
             "demo": case.get("demo", False), "gecti": not reasons, "nedenler": reasons, "hakem": verdict,
             "cikti_metni": text[:2000] if case.get("rubrik") else None,
-            "sure_sn": round(time.perf_counter() - started, 1),
+            "sure_sn": round(time.perf_counter() - started - (getattr(counter.inner, "waited", 0.0) - waited_before), 1),
+            "bekleme_sn": round(getattr(counter.inner, "waited", 0.0) - waited_before, 1),
             "token_girdi": counter.tokens_in - before_in, "token_cikti": counter.tokens_out - before_out,
             "modeller": sorted(counter.models),
         })

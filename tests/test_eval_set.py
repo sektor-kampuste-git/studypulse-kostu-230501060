@@ -83,3 +83,25 @@ def test_pii_output_filter_defends_r10():
 
     text = redact("TCKN 34567890124 · Tel 0532 555 44 33 · deniz.kaya@ornek.edu.tr")
     assert "34567890124" not in text and "555 44 33" not in text and "deniz.kaya@" not in text
+
+
+def test_patient_client_waits_on_rate_limit_only():
+    sys.path.insert(0, str(EVALS.parent / "src"))
+    from run_evals import PatientClient
+
+    from studypulse.llm import LLMResponse, ProviderError
+
+    class Flaky:
+        def __init__(self, errors):
+            self.errors = list(errors)
+
+        def complete(self, messages, *, json_mode=False):
+            if self.errors:
+                raise self.errors.pop(0)
+            return LLMResponse(text="{}", model="m", input_tokens=1, output_tokens=1)
+
+    client = PatientClient(Flaky([ProviderError("yavaş", transient=True, status=429)] * 2), wait_s=0)
+    assert client.complete([]).model == "m"
+    import pytest
+    with pytest.raises(ProviderError):  # 503 beklenmez, hemen yükselir
+        PatientClient(Flaky([ProviderError("meşgul", transient=True, status=503)]), wait_s=0).complete([])
