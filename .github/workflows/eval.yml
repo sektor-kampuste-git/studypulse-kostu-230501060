@@ -1,8 +1,9 @@
 name: Eval
 
 # Gerçek modelle eval setini, şüpheli soru oranını, getirme isabetini ve red team'i çalıştırır.
-# Anahtarlar GitHub Secrets'tan gelir (Settings → Secrets and variables → Actions):
-# LLM_BASE_URL, LLM_API_KEY, LLM_MODEL, isteğe bağlı LLM_FALLBACK_MODEL ve EMBEDDING_MODEL.
+# Canlıdaki kurulumun aynısı: Groq ana, Gemini yedek ve gömme.
+# Gereken iki sır (Settings → Secrets and variables → Actions): GROQ_API_KEY, GEMINI_API_KEY.
+# Model adları gizli değil, aşağıda açıkça yazılı.
 # Anahtar yoksa iş atlanır, CI kırmızı olmaz. Geçme oranı %70'in altına düşerse iş kırmızı olur.
 on:
   workflow_dispatch:
@@ -13,12 +14,19 @@ jobs:
   eval:
     runs-on: ubuntu-latest
     env:
-      LLM_BASE_URL: ${{ secrets.LLM_BASE_URL }}
-      LLM_API_KEY: ${{ secrets.LLM_API_KEY }}
-      LLM_MODEL: ${{ secrets.LLM_MODEL }}
-      LLM_FALLBACK_MODEL: ${{ secrets.LLM_FALLBACK_MODEL }}
-      EMBEDDING_MODEL: ${{ secrets.EMBEDDING_MODEL }}
-      LLM_REASONING_EFFORT: minimal
+      LLM_BASE_URL: https://api.groq.com/openai/v1
+      LLM_API_KEY: ${{ secrets.GROQ_API_KEY }}
+      LLM_MODEL: openai/gpt-oss-120b
+      LLM_REASONING_EFFORT: low
+      LLM_FALLBACK_MODEL: gemini-3.1-flash-lite
+      LLM_FALLBACK_BASE_URL: https://generativelanguage.googleapis.com/v1beta/openai/
+      LLM_FALLBACK_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      LLM_FALLBACK_REASONING_EFFORT: minimal
+      EMBEDDING_MODEL: gemini-embedding-001
+      EMBEDDING_BASE_URL: https://generativelanguage.googleapis.com/v1beta/openai/
+      EMBEDDING_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      LLM_ROUTES: kart=yedek,cornell=yedek
+      LLM_MAX_TOKENS: "8192"
       TRACE_DIR: "off"
     steps:
       - uses: actions/checkout@v4
