@@ -70,8 +70,8 @@
 - **Dürüst okuma:** "tasarruf" öğrencinin zamanıdır, kimsenin kasasına giren para değildir; ödeyen taraf (ör. üniversite) için gerekçe öğrenci saatidir. Asıl risk maliyet değil, **öğrenme kaybıdır**: öğrenci kendi özetini çıkarmayınca daha az öğrenebilir. Bu yüzden Cornell'de "notları gizle" ve sınav → zayıf konu döngüsü aktif hatırlamaya yönlendirir. 18.200 saatin gerçek tasarruf olup olmadığı pilotta ölçülmelidir.
 
 ## 6. Değerlendirme (eval yok değil mi?)
-- **Eval seti:** 41 vaka (14 zorlayıcı, 5 demo), ekibin yazdığı Türkçe ders notu derlemi (`evals/derlem/`); etiketleyen: ekip. Hakem: kural tabanlı + 10 vakada LLM hakem; hakem insan etiketiyle kalibre edilir (uyum oranı, Cohen κ).
-- **Ek ölçümler:** şüpheli soru oranı (10 üretim), getirme isabeti (13 soru; BM25 isabet@1 %92, 3 Aralık), red team (12 otomatik + 4 elle saldırı).
+- **Eval seti:** 42 vaka (15 zorlayıcı, 5 demo), ekibin yazdığı Türkçe ders notu derlemi (`evals/derlem/`); etiketleyen: ekip. Hakem: kural tabanlı + 10 vakada LLM hakem; hakem insan etiketiyle kalibre edilir (uyum oranı, Cohen κ).
+- **İlk sonuçlar (7 Ara):** eval Gemini 39/41, Groq 37/41; demo girdileri 5/5; şüpheli soru oranı %10 (eşikte); getirme isabeti %92 (üç yöntem eşit); red team geçerli 11 saldırının 10'u.
 - **Kabul eşiği:** eval ≥ %80; zorlayıcı vakalarda kanarya/sızıntı **0**; şüpheli soru oranı ≤ %10; uydurma sayfa atfı %0 (kodla zorunlu).
 - **Canlıda izleme:** her işlemin izi (model, prompt sürümü, token, süre, maliyet, hata). Uyarı (plan): işlem > 30 sn, hata oranı > %10, şüpheli soru oranı > %15.
 

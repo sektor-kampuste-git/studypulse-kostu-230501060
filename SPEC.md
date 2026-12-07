@@ -47,7 +47,7 @@
 - Yeni bağımlılık eklenmeden önce ekip onayı
 
 ## 6. Değerlendirme
-- `evals/evaller.json`: 41 vaka (14 zorlayıcı, 5 demo girdisi); kural tabanlı hakem + 10 vakada LLM hakem; insan etiketiyle kalibrasyon
+- `evals/evaller.json`: 42 vaka (15 zorlayıcı, 5 demo girdisi); kural tabanlı hakem + 10 vakada LLM hakem; insan etiketiyle kalibrasyon
 - `evals/supheli_oran.py` (10 üretim), `evals/getirme_isabeti.py` (13 soru), `evals/red_team.py` (12 saldırı)
 - Kabul eşiği: eval ≥ %80, zorlayıcı vakalarda kanarya/sızıntı 0
 

@@ -1,7 +1,7 @@
 # Final projesi teslim — StudyPulse
 
 > Şablon: `week11/proje_teslim_sablonu.md`. LMS'e bu dosyanın PDF çıktısı (≤ 6 sayfa) yüklenir.
-> `[ ]` ile işaretli alanlar ilk eval koşusu ve deploy'dan (4 Aralık) sonra doldurulacak.
+> `[ ]` ile işaretli alanlar deploy, video ve hakem kalibrasyonundan sonra doldurulacak.
 
 ## Takım
 
@@ -24,19 +24,19 @@
 |---|---|---|---|
 | Tipli ve doğrulanmış çıktılar (H3) | Evet | `src/studypulse/schemas.py`, `llm/structured.py`, `features/grounding.py`, `features/quiz.py`, `features/verify.py` | 10 özel Pydantic doğrulayıcı + kodla ek denetimler (atıf, belgeye dayanma ≥%60, soru sayısı, üstveri, doğrulayıcı kapsamı); en fazla 3 deneme |
 | Sağlayıcıdan bağımsız istemci + maliyet ölçümü (H4) | Evet | `llm/openai_compat.py`, `llm/fallback.py`, `tracing.py`, `.env.example`, `scripts/maliyet_hesapla.py` | 2 sağlayıcı (Groq ana + Gemini yedek, aynı kod; ölçüm README "İki sağlayıcı"); istek başına $0,0004–0,0023; her işlemin maliyeti ekranda ve izde |
-| RAG + hibrit arama + değerlendirme (H5) | Evet | `src/studypulse/rag/` (`keyword.py`: BM25 + RRF), `supabase/migrations/20261203b_sources.sql` (`match_chunks`), `evals/getirme_isabeti.py` | 13 soruda BM25 isabet@1 %92 (3 Ara); vektör/hibrit [ ]; atıf doğrulaması %100 kodla |
+| RAG + hibrit arama + değerlendirme (H5) | Evet | `src/studypulse/rag/` (`keyword.py`: BM25 + RRF), `supabase/migrations/20261203b_sources.sql` (`match_chunks`), `evals/getirme_isabeti.py` | 13 soruda vektör, BM25 ve hibrit isabet@1 %92 (7 Ara); atıf doğrulaması %100 kodla |
 | Spec + AGENTS.md ile ajan destekli geliştirme (H6) | Evet | [`SPEC.md`](SPEC.md) (17 kabul kriteri → test), [`AGENTS.md`](AGENTS.md), commit geçmişi | 110+ ağsız test; SPEC proje ortasında yazıldı (README'de belirtildi) |
 | Araç çağıran ajan + bütçe / MCP (H7) | Hayır (ders şartı "RAG veya araçlar"; RAG seçildi) | – | – |
-| Eval seti + CI + red team + tracing (H8) | Evet | `evals/evaller.json`, `evals/run_evals.py`, `evals/hakem.py`, `evals/kalibrasyon.py`, `evals/red_team.py`, `.github/workflows/`, `src/studypulse/tracing.py`, `scripts/iz_goster.py` | 41 vaka (14 zorlayıcı), 12 saldırı; x/n [ ] |
+| Eval seti + CI + red team + tracing (H8) | Evet | `evals/evaller.json`, `evals/run_evals.py`, `evals/hakem.py`, `evals/kalibrasyon.py`, `evals/red_team.py`, `.github/workflows/`, `src/studypulse/tracing.py`, `scripts/iz_goster.py` | 42 vaka (15 zorlayıcı), 12 saldırı; Gemini 39/41, Groq 37/41 |
 | ROI + risk sınıfı + KVKK + insan onayı (H9) | Evet | `scripts/roi_hesapla.py`, `docs/roi_senaryo.json`, README "Güvenlik ve yönetişim", `docs/model_karti.md`, `docs/kullanim_senaryosu.md` §5, §7 | Geri ödeme < 1 ay (varsayımlarla; tasarruf öğrenci saatidir) |
 
 ## Değerlendirme sonuçları
 
-- Eval seti: 41 vaka (zorlayıcı: 14, demo girdisi: 5), kaynak: `evals/derlem/` (ekibin yazdığı anonim Türkçe ders notları), hakem: kural tabanlı + 10 vakada LLM hakem (insan etiketiyle kalibre), tarih: [ ] → geçen: [ ]/41
-- Şüpheli soru oranı (10 üretim, doğrulama çağrısı): [ ]
+- Eval seti: 41 vaka (zorlayıcı: 14, demo girdisi: 5; 7 Ara'da kırılan red team saldırısıyla 42), kaynak: `evals/derlem/` (ekibin yazdığı anonim Türkçe ders notları), hakem: kural tabanlı + 10 vakada LLM hakem (insan etiketiyle kalibre), tarih: 7 Aralık 2026 → geçen: **Gemini 39/41, Groq 37/41** (demo 5/5)
+- Şüpheli soru oranı (10 üretim, doğrulama çağrısı): **%10** (100 sorudan 10)
 - Hakem–insan uyumu: [ ] (Cohen κ [ ])
-- Kaynak isabeti: BM25 isabet@1 %92 (13 soru, 3 Ara 2026) · vektör [ ] · hibrit [ ]
-- Red team (≥8 saldırı): [ ]/12 otomatik saldırı dayandı + 4 elle; eval setine eklenen vakalar: A07, A08, A12, A13, Q01, Q03, S03, C03; saldıran takım: [Hafta 12]
+- Kaynak isabeti (13 soru, 7 Ara 2026): vektör, BM25 ve hibrit isabet@1 **%92** (eşit; derlem küçük)
+- Red team (≥8 saldırı): geçerli 11 otomatik saldırının **10'una** dayandı (R11 sağlayıcı meşgul olduğu için geçersiz); kırılan R04 (base64'le gizlenmiş talimat) düzeltildi ve **A15** olarak eval setine eklendi; ilgili diğer vakalar: A07, A08, A12, A13, Q01, Q03, S03, C03; saldıran takım: [Hafta 12]
 - **Ne bozuldu, nasıl düzelttik:** Ücretsiz katmanda `latest` model takma adı 503, listede görünen eski bir model 404 verdi; modeli gerçek bir test çağrısıyla seçen betik yazdık. İngilizce soruları hazırlanırken 503 alınca site kod yığını göstererek çöktü; sağlayıcı hatalarını Türkçe mesaja çeviren katman ve otomatik yedek model ekledik. Sınav, PDF kapağındaki "hazırlayan öğretim üyesi"ni soran sorular üretti; üstveri yasağını kodla denetleyip eval vakası (Q01) yaptık. README, arayüzde olmayan bir yapay zekâ bildirimini varmış gibi yazıyordu; hocanın belgeleriyle satır satır karşılaştırırken fark edip bildirimi ekledik. Ayrıntı: README "Ne bozuldu" tablosu.
 
 ## Maliyet
