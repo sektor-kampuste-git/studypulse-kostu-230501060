@@ -98,8 +98,8 @@ cd studypulse-kostu-230501060
 python -m venv .venv
 # Windows: .venv\Scripts\activate   |   macOS/Linux: source .venv/bin/activate
 pip install -r requirements.txt
-cp .env.example .env        # Windows: copy .env.example .env → anahtarlarını yaz
-python scripts/baglanti_testi.py   # model bağlantısını dener
+cp .env.example .env        # Windows: copy .env.example .env → Groq ve Gemini anahtarlarını yaz
+python scripts/baglanti_testi.py --sinav   # bağlantı + 10 soruluk sınav, süre ölçümü
 streamlit run app.py
 ```
 
