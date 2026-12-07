@@ -88,7 +88,7 @@ Görsel kimlik bir şablondan değil, kullanıcının masasından çıkarıldı:
 | Logo | Nabız (EKG) çizgisi + grafit "StudyPulse" | Ürün adındaki "pulse"; çalışma ritmi |
 | Belgeler | Her belge adına göre sabit renkte bir baş harf kutusu | Kitaplıkta göz belgeyi rengiyle bulur |
 
-Bilerek kaçınılanlar: geçişli (gradient) arka planlar, parıltı / yıldız simgeleri, emoji, BÜYÜK HARF etiketler, her şeyin aynı gölgeli kart olması. Hareket yalnızca kullanıcının eylemine cevap olarak var (kart çevirme, pencere açılması); `prefers-reduced-motion` açıksa giriş sayfasındaki eğik örnekler düzleşir. Klavye odağı fosforlu sarı çerçeveyle görünür.
+İlkeler: renk süs için değil bilgi için kullanılır (fosforlu kalem yalnızca durumu gösterir); metin kısa ve öğrencinin diliyle yazılır; hareket yalnızca kullanıcının eylemine cevaptır (kart çevirme, pencere açılması). Erişilebilirlik: klavye odağı fosforlu sarı çerçeveyle görünür, `prefers-reduced-motion` açıksa giriş sayfasındaki eğik örnekler düzleşir.
 
 ## Kurulum ve çalıştırma
 
