@@ -71,6 +71,8 @@ MONTHS = ("Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağ
           "Eylül", "Ekim", "Kasım", "Aralık")
 AI_NOTICE = ("StudyPulse bir yapay zekâ asistanıdır (Google Gemini). Ürettiği içerik hatalı olabilir; "
              "kaynak sayfayla karşılaştır. Notlandırma ya da resmî değerlendirme için kullanılmaz.")
+# Türkçe gün kısaltmaları; ilk 3 harf "Pazartesi"yi "Paz" (Pazar) yapıyor, "Cuma/Cumartesi"yi ikisini de "Cum"
+SHORT_DAYS = ("Pzt", "Sal", "Çar", "Per", "Cum", "Cmt", "Paz")
 HOURS = range(8, 20)  # haftalık tabloda 08:00–19:00 satırları
 TABLE_DAYS = 6  # Pazartesi–Cumartesi
 
@@ -812,7 +814,7 @@ def right_panel() -> None:
         if edit.button("Tablo", help="Haftalık tabloyu aç ve düzenle"):
             timetable_dialog()
         day = st.radio("Gün", range(TABLE_DAYS), index=min(today.weekday(), TABLE_DAYS - 1), horizontal=True,
-                       format_func=lambda d: WEEKDAYS[d][:3], label_visibility="collapsed", key="sched_day")
+                       format_func=lambda d: SHORT_DAYS[d], label_visibility="collapsed", key="sched_day")
         blocks = service.day_blocks(repo, day)
         if not blocks:
             st.caption("Bu gün ders yok. **Tablo** ile haftalık programını yaz.")

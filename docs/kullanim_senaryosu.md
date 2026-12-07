@@ -91,4 +91,4 @@
 - **Durdurma kriteri:** zorlayıcı vakalarda sızıntı > 0 ve bir hafta içinde düzeltilemezse; ya da pilotta StudyPulse grubunun mini sınav başarısı kendi hazırlayan gruptan anlamlı biçimde düşükse.
 
 ## 9. Prototip
-- Canlı demo: **bekliyor** (Streamlit Community Cloud, 4 Aralık) · kod: bu repo · ekran: Kitaplığım → belge seç → 6 eylem; sağda Materyallerim, ders programı ve sınav takvimi.
+- Canlı demo: https://studypulse-230501060.streamlit.app (Streamlit Community Cloud, 7 Aralık) · kod: bu repo · ekran: Kitaplığım → belge seç → 6 eylem; sağda Materyallerim, ders programı ve sınav takvimi.

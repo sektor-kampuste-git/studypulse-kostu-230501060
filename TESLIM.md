@@ -13,7 +13,7 @@
 
 - **Ad:** StudyPulse
 - **Tek cümle:** Kendi ders notlarından çalışan üniversite öğrencileri için, PDF'ten sayfa kaynaklı özet, doğrulanmış sınav, bilgi kartı, Cornell notu ve zihin haritası hazırlayan, çözülen sınavlardan zayıf konuları gösteren, hibrit aramalı RAG ile çalışan bir yapay zekâ çalışma asistanı.
-- **Canlı demo URL:** [ ] (Streamlit Community Cloud)
+- **Canlı demo URL:** https://studypulse-230501060.streamlit.app (Streamlit Community Cloud; "Girişsiz dene" ile hesapsız denenebilir)
 - **Demo video (≤2 dk):** [ ]
 - **Kullanım senaryosu özeti:** [`docs/kullanim_senaryosu.md`](docs/kullanim_senaryosu.md) (5 demo girdisi §2'de)
 - **Model kartı:** [`docs/model_karti.md`](docs/model_karti.md)
