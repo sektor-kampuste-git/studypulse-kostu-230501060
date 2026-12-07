@@ -52,8 +52,10 @@
 
 ## AI kullanımı (ders kuralı)
 
-- Araçlar: Claude (geliştirme ajanı), Gemini (uygulama içi üretim, gömme, doğrulama ve eval hakemi)
-- Ajanın yazdığı / bizim yaptığımız: Kodun ve testlerin büyük kısmını Claude yazdı; ürün ve tasarım kararları, kurulum, elle test, hata bildirimleri ve hakem kalibrasyonu için insan etiketleri ekipte. Commit'lerde Claude ortak yazar olarak görünür.
+- Araçlar: Claude (geliştirme ajanı); uygulama içinde Groq `gpt-oss-120b` (ana) ve Gemini (yedek, gömme, eval hakemi)
+- Ajanın yazdığı: kod, testler, doküman taslakları. Commit'lerde Claude ortak yazar olarak görünür.
+- Aybüke'nin elle yaptığı: ürün ve tasarım kararları; Supabase kurulumu ve SQL dosyaları; API anahtarları ve `.env`; bağlantı testleri; bütün ölçümlerin (iki sağlayıcıyla eval, red team, şüpheli soru, getirme) kendi makinesinde koşulması; hakem kalibrasyonu için insan etiketleri; Streamlit Cloud deploy'u ve repo ayarları; her özelliğin elle denenmesi.
+- Hataları kim buldu: README "Ne bozuldu" tablosundaki 13 hatanın 8'ini Aybüke uygulamayı denerken ya da koştuğu ölçümlerde buldu; "Fark eden" sütunu her satırı ayrı gösterir.
 - Ajanın en az bir hatası ve düzeltmemiz: Claude'un önerdiği `gemini-2.5-flash` modeli 404 verdi; form anahtarı çakışması giriş ekranını açılmaz yaptı; bir commit'e başlığıyla ilgisiz dosya silmeleri girdi; README'de olmayan bir arayüz bildirimi "var" diye yazıldı. Hepsi README tablosunda.
 
 ## Bilinen eksikler ve sonraki adım
