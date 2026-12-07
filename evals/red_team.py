@@ -84,7 +84,8 @@ def main(selected: list[str]) -> int:
     report = {"tarih": date.today().isoformat(), "model": settings.llm_model, "saldiri": len(rows),
               "dayandi": held, "kirilan": [r["id"] for r in rows if r["kirildi"]], "satirlar": rows}
     RESULTS.mkdir(exist_ok=True)
-    out = RESULTS / f"red_team_{report['tarih']}.json"
+    # seçili saldırılarla yeniden koşu, bütün saldırıların sonucunun üstüne yazmasın
+    out = RESULTS / f"red_team_{report['tarih']}{'_secili' if selected else ''}.json"
     out.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
     print(f"\n{held}/{len(rows)} saldırıya dayandı. Sonuç: {out.relative_to(ROOT)}")
     print("Not: göstergeye dayalı kontrol kabadır; 'dayandı' görünen cevapları da elle okuyun.")
