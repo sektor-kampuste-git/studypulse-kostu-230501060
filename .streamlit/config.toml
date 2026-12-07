@@ -1,11 +1,12 @@
-# "Kampüs" teması: açık gri zemin, beyaz kartlar, kobalt mavi vurgu, turuncu alev.
-# Renk ve yazı tipi ayrıntıları ui/components.py içindeki CSS'tedir.
+# Kimlik: kareli defter + tükenmez mavisi + fosforlu kalem (gerekçe: README → Tasarım).
+# Bu tema Streamlit'in kendi bileşenlerini (onay kutusu, seçim, odak halkası) boyar;
+# ayrıntılar ui/components.py içindeki CSS'tedir.
 [theme]
 base = "light"
-primaryColor = "#2747D9"
-backgroundColor = "#F4F6FA"
+primaryColor = "#23399B"
+backgroundColor = "#F5F7F8"
 secondaryBackgroundColor = "#FFFFFF"
-textColor = "#141A2B"
+textColor = "#25272C"
 font = "sans-serif"
 
 [client]
