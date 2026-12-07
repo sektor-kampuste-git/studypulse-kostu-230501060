@@ -434,13 +434,11 @@ def render_flashcards(cards: list[dict]) -> None:
     """
     import json
 
-    import streamlit.components.v1 as components
-
     data = json.dumps(
         [{"front": c["front"], "back": c["back"], "source": c.get("source")} for c in cards],
         ensure_ascii=True,
     ).replace("</", "<\\/")
-    components.html(FLASHCARD_HTML.replace("__CARDS__", data), height=310)
+    embed(FLASHCARD_HTML.replace("__CARDS__", data), height=310, title="Bilgi kartları")
 
 
 def render_plan(days: list[dict], today: date) -> None:
@@ -461,6 +459,21 @@ def render_plan(days: list[dict], today: date) -> None:
             f"</div><div>{text}</div></div>",
             unsafe_allow_html=True,
         )
+
+
+def embed(page: str, *, height: int, title: str, fit_content: bool = False) -> None:
+    """Etkileşimli HTML parçasını (kartlar, Cornell, harita, Pomodoro) çerçeve içinde gösterir.
+
+    ``st.components.v1.html`` Streamlit 1.56'da kullanımdan kaldırıldı; yerine ``st.iframe`` gelir.
+    Eski sürümlerde (st.iframe yoksa) eski işlev kullanılır. Gömülen sayfalardaki model metni
+    JavaScript'te ``textContent`` ile basılır, HTML olarak yorumlanmaz (``_js_data``).
+    """
+    if hasattr(st, "iframe"):  # fit_content: yükseklik içeriğe göre (Cornell gibi boyu değişen sayfalar)
+        st.iframe(page, height="content" if fit_content else height, alt=title)
+    else:  # pragma: no cover - eski Streamlit
+        import streamlit.components.v1 as components
+
+        components.html(page, height=height, scrolling=True)
 
 
 def _js_data(value) -> str:
@@ -531,10 +544,9 @@ def render_cornell(note: dict) -> None:
     "Notları gizle" ile sağ sütun kapanır; öğrenci soruyu cevaplayıp tıklayınca o not açılır.
     Etkileşim tarayıcıda çalışır, sunucuya gitmez.
     """
-    import streamlit.components.v1 as components
-
     height = 150 + sum(70 + 22 * (len(r["note"]) // 90) for r in note["rows"]) + 24 * (len(note["summary"]) // 90)
-    components.html(CORNELL_HTML.replace("__DATA__", _js_data(note)), height=min(height, 1400), scrolling=True)
+    embed(CORNELL_HTML.replace("__DATA__", _js_data(note)), height=min(height, 1400), title="Cornell notu",
+          fit_content=True)
 
 
 MINDMAP_HTML = """<!doctype html><html><head><meta charset="utf-8">
@@ -619,9 +631,7 @@ def render_mind_map(mind_map: dict, height: int = 560) -> None:
     Yerleşim CSS ile yapılır, bağlantı eğrileri tarayıcıda kutuların konumuna göre çizilir;
     harita alana sığacak kadar küçültülür, böylece kaydırmadan tamamı görünür.
     """
-    import streamlit.components.v1 as components
-
-    components.html(MINDMAP_HTML.replace("__DATA__", _js_data(mind_map)), height=height)
+    embed(MINDMAP_HTML.replace("__DATA__", _js_data(mind_map)), height=height, title="Zihin haritası")
 
 
 POMODORO_HTML = """<!doctype html><html><head><meta charset="utf-8">
@@ -698,9 +708,7 @@ store.set(s); render(); setInterval(render, 1000);
 
 def render_pomodoro() -> None:
     """Pomodoro sayacı (25 dk odak, 5 dk mola, her 4 turda 15 dk). Tamamen tarayıcıda çalışır."""
-    import streamlit.components.v1 as components
-
-    components.html(POMODORO_HTML, height=128)
+    embed(POMODORO_HTML, height=128, title="Pomodoro sayacı")
 
 
 def verification_note(quiz) -> str:
