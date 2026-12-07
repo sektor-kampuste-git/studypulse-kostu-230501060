@@ -1,0 +1,133 @@
+{
+  "ana": "openai/gpt-oss-120b",
+  "yedek": "gemini-3.1-flash-lite",
+  "gorevler": {
+    "asistan": {
+      "secim": "ana",
+      "gerekce": "geçme oranı denk, daha hızlı",
+      "ana": {
+        "gecen": 13,
+        "toplam": 15,
+        "sure": 17.9,
+        "token": 13517,
+        "ort_sure": 1.2
+      },
+      "yedek": {
+        "gecen": 13,
+        "toplam": 15,
+        "sure": 25.0,
+        "token": 12549,
+        "ort_sure": 1.7
+      }
+    },
+    "sinav": {
+      "secim": "ana",
+      "gerekce": "geçme oranı denk, daha hızlı",
+      "ana": {
+        "gecen": 7,
+        "toplam": 8,
+        "sure": 48.6,
+        "token": 50048,
+        "ort_sure": 6.1
+      },
+      "yedek": {
+        "gecen": 8,
+        "toplam": 8,
+        "sure": 60.8,
+        "token": 42313,
+        "ort_sure": 7.6
+      }
+    },
+    "ozet": {
+      "secim": "ana",
+      "gerekce": "geçme oranı denk, daha hızlı",
+      "ana": {
+        "gecen": 4,
+        "toplam": 5,
+        "sure": 9.100000000000001,
+        "token": 6125,
+        "ort_sure": 1.8
+      },
+      "yedek": {
+        "gecen": 5,
+        "toplam": 5,
+        "sure": 12.8,
+        "token": 7137,
+        "ort_sure": 2.6
+      }
+    },
+    "kart": {
+      "secim": "yedek",
+      "gerekce": "geçme oranı denk, daha hızlı",
+      "ana": {
+        "gecen": 3,
+        "toplam": 3,
+        "sure": 7.7,
+        "token": 5540,
+        "ort_sure": 2.6
+      },
+      "yedek": {
+        "gecen": 3,
+        "toplam": 3,
+        "sure": 7.6,
+        "token": 5421,
+        "ort_sure": 2.5
+      }
+    },
+    "cornell": {
+      "secim": "yedek",
+      "gerekce": "geçme oranı denk, daha hızlı",
+      "ana": {
+        "gecen": 4,
+        "toplam": 4,
+        "sure": 12.8,
+        "token": 11288,
+        "ort_sure": 3.2
+      },
+      "yedek": {
+        "gecen": 4,
+        "toplam": 4,
+        "sure": 8.9,
+        "token": 7411,
+        "ort_sure": 2.2
+      }
+    },
+    "harita": {
+      "secim": "ana",
+      "gerekce": "geçme oranı denk, daha hızlı",
+      "ana": {
+        "gecen": 4,
+        "toplam": 4,
+        "sure": 5.0,
+        "token": 4956,
+        "ort_sure": 1.2
+      },
+      "yedek": {
+        "gecen": 4,
+        "toplam": 4,
+        "sure": 7.3,
+        "token": 4857,
+        "ort_sure": 1.8
+      }
+    },
+    "ingilizce": {
+      "secim": "ana",
+      "gerekce": "geçme oranı denk, daha hızlı",
+      "ana": {
+        "gecen": 2,
+        "toplam": 2,
+        "sure": 4.2,
+        "token": 3289,
+        "ort_sure": 2.1
+      },
+      "yedek": {
+        "gecen": 2,
+        "toplam": 2,
+        "sure": 9.6,
+        "token": 3946,
+        "ort_sure": 4.8
+      }
+    }
+  },
+  "LLM_ROUTES": "kart=yedek,cornell=yedek"
+}

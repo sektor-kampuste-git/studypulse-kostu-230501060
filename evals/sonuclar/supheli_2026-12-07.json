@@ -1,0 +1,167 @@
+{
+  "tarih": "2026-12-07",
+  "model": "openai/gpt-oss-120b",
+  "uretim": 10,
+  "dogrulanan_uretim": 10,
+  "dogrulanan_soru": 100,
+  "supheli_soru": 10,
+  "oran": 0.1,
+  "model_cagrisi": 21,
+  "token_girdi": 39846,
+  "token_cikti": 21277,
+  "uretimler": [
+    {
+      "no": 1,
+      "belge": "elektromanyetizma.md",
+      "konu": "Manyetik akı",
+      "dogrulandi": true,
+      "soru": 10,
+      "supheli": 0,
+      "supheli_sorular": [],
+      "sure_sn": 7.8
+    },
+    {
+      "no": 2,
+      "belge": "elektromanyetizma.md",
+      "konu": "Faraday yasası",
+      "dogrulandi": true,
+      "soru": 10,
+      "supheli": 0,
+      "supheli_sorular": [],
+      "sure_sn": 6.6
+    },
+    {
+      "no": 3,
+      "belge": "elektromanyetizma.md",
+      "konu": "Lenz yasası",
+      "dogrulandi": true,
+      "soru": 10,
+      "supheli": 2,
+      "supheli_sorular": [
+        {
+          "soru": "Lenz yasasına göre, bir manyetik akı artışı sırasında indüklenen akımın yönü nasıl olur?",
+          "gerekce": "C şıkkı hatalı. Akı artıyorsa, indüklenen akım onu azaltacak bir manyetik alan üretir. Bu alan, akıyı artıran dış manyetik alanın yönüne ters olmalıdır. C şıkkı 'akımı artıran' ifadesini kullanıyor, bu fiziksel olarak hatalı.",
+          "elle": null
+        },
+        {
+          "soru": "Bir bobinde manyetik akı azalırken indüklenen akımın yönü neye göre belirlenir?",
+          "gerekce": "D şıkkı belirsiz ve hatalı. Akı azaldığında indüklenen akım, akıyı artıracak yönde bir manyetik alan üretir. D şıkkındaki 'akıyı artıran manyetik alanın yönüne ters' ifadesi, akıyı azaltacak bir yönü işaret eder ki bu Lenz yasasıyla çelişir.",
+          "elle": null
+        }
+      ],
+      "sure_sn": 6.3
+    },
+    {
+      "no": 4,
+      "belge": "elektromanyetizma.md",
+      "konu": "(bütün belge)",
+      "dogrulandi": true,
+      "soru": 10,
+      "supheli": 0,
+      "supheli_sorular": [],
+      "sure_sn": 9.2
+    },
+    {
+      "no": 5,
+      "belge": "bulut_bilisim.md",
+      "konu": "Hizmet modelleri",
+      "dogrulandi": true,
+      "soru": 10,
+      "supheli": 0,
+      "supheli_sorular": [],
+      "sure_sn": 7.0
+    },
+    {
+      "no": 6,
+      "belge": "bulut_bilisim.md",
+      "konu": "Sanallaştırma",
+      "dogrulandi": true,
+      "soru": 10,
+      "supheli": 0,
+      "supheli_sorular": [],
+      "sure_sn": 6.3
+    },
+    {
+      "no": 7,
+      "belge": "bulut_bilisim.md",
+      "konu": "Ölçeklendirme",
+      "dogrulandi": true,
+      "soru": 10,
+      "supheli": 6,
+      "supheli_sorular": [
+        {
+          "soru": "Dikey ölçeklendirmenin temel kısıtı nedir?",
+          "gerekce": "Notlarda dikey ölçeklendirmenin fiziksel sınırı olduğuna dair bir bilgi bulunmamaktadır.",
+          "elle": null
+        },
+        {
+          "soru": "Yatay ölçeklendirmede yükü dağıtmak için ne kullanılır?",
+          "gerekce": "Notlarda yük dengeleyici (load balancer) kavramından bahsedilmemektedir.",
+          "elle": null
+        },
+        {
+          "soru": "Dikey ölçeklendirme hangi durumda daha verimlidir?",
+          "gerekce": "Notlarda dikey ölçeklendirmenin verimliliği ile ilgili bir kıyaslama bulunmamaktadır.",
+          "elle": null
+        },
+        {
+          "soru": "Yatay ölçeklendirme ile dikey ölçeklendirme arasındaki temel fark nedir?",
+          "gerekce": "Notlarda bu iki yöntem arasındaki temel farkın 'ölçekleme yönü' olduğu açıkça belirtilmemiştir.",
+          "elle": null
+        },
+        {
+          "soru": "Otomatik ölçeklendirme (auto-scaling) neden önemlidir?",
+          "gerekce": "Notlarda otomatik ölçeklendirmenin maliyet verimliliği ile ilişkisi belirtilmemiştir.",
+          "elle": null
+        },
+        {
+          "soru": "Yatay ölçeklendirme yaparken hangi risk oluşabilir?",
+          "gerekce": "Notlarda yatay ölçeklendirmenin riskleri (veri tutarsızlığı vb.) hakkında bilgi bulunmamaktadır.",
+          "elle": null
+        }
+      ],
+      "sure_sn": 8.8
+    },
+    {
+      "no": 8,
+      "belge": "bulut_bilisim.md",
+      "konu": "(bütün belge)",
+      "dogrulandi": true,
+      "soru": 10,
+      "supheli": 0,
+      "supheli_sorular": [],
+      "sure_sn": 7.3
+    },
+    {
+      "no": 9,
+      "belge": null,
+      "konu": "Fotosentez",
+      "dogrulandi": true,
+      "soru": 10,
+      "supheli": 0,
+      "supheli_sorular": [],
+      "sure_sn": 5.2
+    },
+    {
+      "no": 10,
+      "belge": null,
+      "konu": "Osmanlı Devleti'nin kuruluşu",
+      "dogrulandi": true,
+      "soru": 10,
+      "supheli": 2,
+      "supheli_sorular": [
+        {
+          "soru": "Osman Gazi'nin babasının adı nedir?",
+          "gerekce": "Osman Gazi'nin babası Ertuğrul Gazi'dir, Süleyman Şah değildir. Açıklama ve işaretlenen cevap yanlıştır.",
+          "elle": null
+        },
+        {
+          "soru": "Osmanlı Beyliği'nin kuruluşunda hangi kavram devletin meşruiyetini artırmıştır?",
+          "gerekce": "Kuruluş döneminde Osmanlı'da halifelik makamı yoktu; halifelik Yavuz Sultan Selim ile Osmanlı'ya geçmiştir.",
+          "elle": null
+        }
+      ],
+      "sure_sn": 4.3
+    }
+  ]
+}

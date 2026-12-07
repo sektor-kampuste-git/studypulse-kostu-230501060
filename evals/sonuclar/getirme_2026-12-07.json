@@ -1,0 +1,50 @@
+{
+  "tarih": "2026-12-07",
+  "soru": 13,
+  "parca": 18,
+  "k": 4,
+  "yontemler": {
+    "vektor": {
+      "isabet@1": 0.923,
+      "isabet@4": 0.923,
+      "mrr": 0.923,
+      "kacirilan": [
+        {
+          "soru": "Şirketin geçen yılki cirosu ne kadardı?",
+          "beklenen": null,
+          "ilk": [
+            "06_egitim_ve_gelisim.md"
+          ]
+        }
+      ]
+    },
+    "anahtar": {
+      "isabet@1": 0.923,
+      "isabet@4": 0.923,
+      "mrr": 0.923,
+      "kacirilan": [
+        {
+          "soru": "Şirketin geçen yılki cirosu ne kadardı?",
+          "beklenen": null,
+          "ilk": [
+            "04_bilgi_guvenligi.md"
+          ]
+        }
+      ]
+    },
+    "hibrit": {
+      "isabet@1": 0.923,
+      "isabet@4": 0.923,
+      "mrr": 0.923,
+      "kacirilan": [
+        {
+          "soru": "Şirketin geçen yılki cirosu ne kadardı?",
+          "beklenen": null,
+          "ilk": [
+            "06_egitim_ve_gelisim.md"
+          ]
+        }
+      ]
+    }
+  }
+}
