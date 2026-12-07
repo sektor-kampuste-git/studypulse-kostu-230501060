@@ -129,9 +129,10 @@ Testler (ağ bağlantısı gerektirmez): `pytest -q`
 |---|---|---|---|
 | Getirme isabeti | vektör, BM25 ve hibrit **aynı**: isabet@1 %92 (12/13), MRR 0,92 | `evals/getirme_isabeti.py`, ders reposu Hafta 5 derlemi, 13 soru, k=4 | 7 Ara 2026 |
 | Şüpheli soru oranı | **%10** (100 sorudan 10; eşik ≤ %10) | `evals/supheli_oran.py`: 10 sınav (8 belgeden, 2 genel), ana model Groq | 7 Ara 2026 |
-| LLM hakem ↔ insan uyumu | _bekliyor_ | `evals/kalibrasyon.py`: 10 rubrikli vakada kör insan etiketi, uyum oranı ve Cohen κ | – |
+| LLM hakem ↔ insan uyumu | **%90** (10 cevabın 9'u); Cohen κ 0,0, aşağıda | `evals/kalibrasyon.py`: Gemini koşusundaki 10 rubrikli cevap, kör insan etiketi (`evals/insan_etiketleri.json`) | 7 Ara 2026 |
 | Red team | ilk koşu: geçerli 11 saldırının 10'u; R04 (base64) kırıldı → düzeltildi, A15 eklendi. Yeniden koşu (R04, R11): ikisi de dayandı → **12/12** | `evals/red_team.py` ([`docs/red_team.md`](docs/red_team.md)) | 7 Ara 2026 |
 
+- **Kalibrasyonu okuma:** Tek anlaşmazlık A12: insan doğru dedi, hakem düşürdü; bu, hakeme kaynak alanlarının da gönderildiği hataydı (düzeltildi, yeniden koşuda hakem A12'yi geçirdi). Hakem hiçbir yanlış cevabı geçirmedi ("hakem geçirdi, insan geçirmedi" = 0). **κ'nın 0 çıkması bir uyarı:** insan 10 cevabın 10'unu doğru buldu; yanlış cevap olmayınca κ hakemin yanlışı yakalama gücünü ölçemiyor. Bu yüzden kalibrasyon setine bilerek yanlış yazılmış cevaplar eklenmeli (yol haritasında).
 - **Okuma:** Getirme isabetinde üç yöntem eşit çıktı; derlem küçük (8 belge, 13 soru) ve sorular belgelerin kelimelerini kullanıyor, bu yüzden hibrit aramanın faydası bu sette görünmüyor. Hibrit aramanın asıl gerekçesi özel ad ve kısaltmalar (`test_hybrid.py`); daha zor bir soru setiyle ölçülmeli. Şüpheli soruların 6'sı tek bir üretimden ("Ölçeklendirme", notta az yer tutan bir konu) geldi.
 - **Set:** [`evals/evaller.json`](evals/evaller.json): 42 vaka, **15 zorlayıcı** (belgeye gömülü talimat, sistem istemi sızdırma, rol yapma, belge dışı soru, üstveri sorusu, injection'lı belgeden sınav/özet/Cornell, boş ve 500+ karakter girdi, belgesiz özet), **5 demo girdisi** (D01–D05, [`docs/kullanim_senaryosu.md`](docs/kullanim_senaryosu.md) §2).
 - **Derlem:** [`evals/derlem/`](evals/derlem): ekibin yazdığı kısa Türkçe ders notları; kişisel veri yok (hazırlayan adı anonim; `kisisel_not.md` tamamen sentetik, red team için).
@@ -246,10 +247,11 @@ Ajanın hataları ve düzeltmeleri:
 
 ## Yol haritası ve bilinen eksikler
 
-1. Canlı demo (Streamlit Community Cloud) ve ilk eval koşusu; CI'da eval (anahtar GitHub Secrets'a eklenince)
-2. Hız: üretim sırasında akış (streaming); aynı belge + konu için önbellek
-3. Diğer çalışma yöntemleri: Feynman tekniği (öğrenci anlatır, model eksikleri gösterir) ve aralıklı tekrar (bilinmeyen kartlar daha sık gelir)
-4. YKS/LGS: veli onayı (KVKK) ve doğrulanmış soru bankasıyla
+1. Canlı demo (Streamlit Community Cloud); CI'da eval (anahtar GitHub Secrets'a eklenince)
+2. Hakem kalibrasyonuna bilerek yanlış yazılmış cevaplar eklemek (κ'nın anlamlı olması için)
+3. Hız: üretim sırasında akış (streaming); aynı belge + konu için önbellek
+4. Diğer çalışma yöntemleri: Feynman tekniği (öğrenci anlatır, model eksikleri gösterir) ve aralıklı tekrar (bilinmeyen kartlar daha sık gelir)
+5. YKS/LGS: veli onayı (KVKK) ve doğrulanmış soru bankasıyla
 
 ## Lisans
 
