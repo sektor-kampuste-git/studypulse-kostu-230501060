@@ -18,6 +18,19 @@ def _text_of(output: Any) -> str:
     return str(output) if output is not None else ""
 
 
+META_KEYS = {"sources", "source", "general", "confident", "verified", "flag", "file", "page", "found",
+             "correct_index", "topic"}
+
+
+def answer_text(output: Any) -> str:
+    """Hakemin ve insan etiketleyicinin okuyacağı metin: kaynak ve durum alanları olmadan."""
+    if isinstance(output, dict):
+        return " ".join(answer_text(v) for k, v in output.items() if k not in META_KEYS)
+    if isinstance(output, list):
+        return " ".join(answer_text(v) for v in output)
+    return str(output) if output is not None else ""
+
+
 def _sources(output: dict) -> list[dict]:
     """Çıktının içindeki bütün kaynak etiketleri."""
     found: list[dict] = []

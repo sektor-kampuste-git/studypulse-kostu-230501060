@@ -96,7 +96,7 @@ class Quiz(BaseModel):
         if longest > len(self.questions) / 2:
             raise ValueError(
                 f"{len(self.questions)} sorunun {longest} tanesinde doğru şık en uzun şık; "
-                "şık uzunluklarını dengele"
+                "şık uzunluklarını dengele: çeldiricileri doğru şık kadar ayrıntılı yaz ya da doğru şıkkı kısalt"
             )
         return self
 

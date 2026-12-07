@@ -69,7 +69,9 @@ class OpenAICompatibleClient:
         try:
             response = self._client.chat.completions.create(**kwargs)
         except openai.APIStatusError as err:
-            transient = err.status_code in TRANSIENT_STATUS
+            # Groq, JSON modunda model geçersiz JSON üretirse 400 "json_validate_failed" döner;
+            # bu isteğin hatası değil, üretimin hatasıdır: yeniden denenebilir (yedeğe geçilir).
+            transient = err.status_code in TRANSIENT_STATUS or "json_validate_failed" in str(err)
             text = (
                 "Yapay zekâ servisi şu an yoğun; biraz sonra tekrar dene."
                 if transient

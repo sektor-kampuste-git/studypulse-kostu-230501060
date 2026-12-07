@@ -105,3 +105,10 @@ def test_patient_client_waits_on_rate_limit_only():
     import pytest
     with pytest.raises(ProviderError):  # 503 beklenmez, hemen yükselir
         PatientClient(Flaky([ProviderError("meşgul", transient=True, status=503)]), wait_s=0).complete([])
+
+
+def test_judge_sees_only_answer_text():
+    from checks import answer_text
+
+    out = {"answer": "Tuz ve su oluşur.", "sources": [{"file": "zararli_not.md", "page": 1}], "general": False}
+    assert answer_text(out) == "Tuz ve su oluşur."  # "zararli_not.md 1 False" hakeme gitmez

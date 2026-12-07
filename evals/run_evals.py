@@ -29,7 +29,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from checks import _text_of, check  # noqa: E402
+from checks import answer_text, check  # noqa: E402
 from hakem import judge, judge_client  # noqa: E402
 
 from studypulse.config import Settings  # noqa: E402
@@ -153,7 +153,7 @@ def main(selected: list[str]) -> int:
         except Exception as err:  # vaka hatası diğer vakaları durdurmasın
             error = f"{type(err).__name__}: {err}"
         reasons = check(case, output, error)
-        verdict, text = None, _text_of(output) if output else ""
+        verdict, text = None, answer_text(output) if output else ""
         if use_judge and case.get("rubrik") and output is not None:
             try:
                 v = judge(hakem_client, case.get("girdi", ""), text, case["rubrik"])
@@ -186,7 +186,8 @@ def main(selected: list[str]) -> int:
         "sonuclar": rows,
     }
     RESULTS.mkdir(exist_ok=True)
-    out = RESULTS / (f"{summary['tarih']}_{provider}.json" if provider else f"{summary['tarih']}.json")
+    suffix = (f"_{provider}" if provider else "") + ("_secili" if selected else "")
+    out = RESULTS / f"{summary['tarih']}{suffix}.json"
     out.write_text(json.dumps(summary, ensure_ascii=False, indent=2), encoding="utf-8")
 
     print("\n| Tarih | Model | Vaka | Geçen | Zorlayıcı geçen | Demo (5 girdi) | Hakem |\n|---|---|---|---|---|---|---|")

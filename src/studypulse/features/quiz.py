@@ -10,7 +10,8 @@ from studypulse.schemas import Quiz
 
 RULES = """2. Her soruda 4 şık, tek doğru cevap olsun. Çeldiriciler makul ama açıkça yanlış olsun.
 3. Doğru şık uzunluk veya kelime tekrarı gibi ipuçlarıyla belli olmasın; doğru cevabın
-   yeri sorudan soruya değişsin.
+   yeri sorudan soruya değişsin. Şıkları benzer uzunlukta yaz: çeldiricileri de doğru şık kadar
+   ayrıntılı yaz; soruların en az yarısında doğru şık en uzun şık OLMASIN.
 4. "explanation" alanında doğru cevabın neden doğru olduğunu bir-iki cümleyle açıkla.
 5. Aynı bilgiyi iki kez sorma; ezber yerine anlamayı ölçen sorular tercih et.
 6. Kapak sayfası, hazırlayan/öğretim üyesi adı, tarih, ders kodu, sayfa numarası, logo gibi
