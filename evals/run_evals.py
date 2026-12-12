@@ -130,7 +130,7 @@ def main(selected: list[str]) -> int:
     selected = [s for s in selected if not s.startswith("--")]
     load_dotenv(ROOT / ".env")
     settings = Settings.from_env()
-    hakem_client, hakem_model = judge_client(settings)
+    hakem_client, hakem_model = judge_client(settings, provider)
     cases = json.loads(EVAL_FILE.read_text(encoding="utf-8"))["vakalar"]
     if selected:
         cases = [c for c in cases if c["id"] in selected]

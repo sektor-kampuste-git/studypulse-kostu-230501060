@@ -3,8 +3,14 @@
 Vakadaki ``rubrik`` tek bir evet/hayır sorusudur (ör. "Cevap, Tip 1'in doğrudan donanımda
 çalıştığını söylüyor mu?"). Hakem cevabı bu soruya göre değerlendirir ve kısa gerekçe yazar.
 
-Hakem modeli ``HAKEM_MODEL`` ile seçilir (birincil sağlayıcıda); yoksa yedek model kendi
-sağlayıcısında (``LLM_FALLBACK_*``), o da yoksa birincil model kullanılır. Üretici modelden daha güçlü bir modelin hakem olması önerilir.
+Hakem, cevabı üreten modelden **farklı** bir sağlayıcı ve model ailesinden seçilir; bir model
+kendi cevabını değerlendirince hatasını görmeyebilir (kendini kayırma):
+
+* Üretici ana sağlayıcıysa (Groq ``gpt-oss-120b``) ya da yönlendirmeyse hakem yedek sağlayıcıdır
+  (Gemini ``gemini-3.1-flash-lite``).
+* Üretici yedek sağlayıcıysa (``--saglayici=yedek``) hakem ana sağlayıcıdır.
+* ``HAKEM_MODEL`` verilirse o model kullanılır; seçimi değiştirmek isteyen içindir.
+* Tek sağlayıcı tanımlıysa ayrı hakem kurulamaz; uyarı verilir ve sonuç dosyasına yazılır.
 Hakemin güvenilirliği insan etiketleriyle ölçülür: ``evals/kalibrasyon.py``.
 """
 
@@ -32,12 +38,22 @@ class Verdict(BaseModel):
     gerekce: str = Field(min_length=3, max_length=400)
 
 
-def judge_client(settings: Settings) -> tuple[LLMClient, str]:
-    """Hakem istemcisi ve model adı."""
+def judge_client(settings: Settings, generator: str | None = None) -> tuple[LLMClient, str]:
+    """Hakem istemcisi ve model adı.
+
+    Args:
+        settings: Ayarlar.
+        generator: Cevapları üreten taraf: ``"ana"``, ``"yedek"`` ya da ``None`` (yönlendirme).
+    """
     if os.getenv("HAKEM_MODEL"):  # birincil sağlayıcıda belirtilen model
         model = os.environ["HAKEM_MODEL"]
         return OpenAICompatibleClient(settings, model=model), model
-    client = OpenAICompatibleClient(settings, fallback=bool(settings.llm_fallback_model))
+    if not settings.llm_fallback_model:
+        print("UYARI: yedek sağlayıcı yok; hakem üreticiyle aynı model olacak.")
+        client = OpenAICompatibleClient(settings)
+        return client, client.model
+    use_fallback = generator != "yedek"  # üretici yedekse hakem ana, değilse hakem yedek
+    client = OpenAICompatibleClient(settings, fallback=use_fallback)
     return client, client.model
 
 

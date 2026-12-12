@@ -1,0 +1,17 @@
+{
+  "aciklama": "Hakem kalibrasyonu için ek cevaplar. 7 Aralık koşusundaki 10 etiketin hepsi 'geçti' olduğu için Cohen kappa hesaplanamıyordu (0). Bu set, eval'deki rubrikli vakalara elle yazılmış cevaplar içerir: bir kısmı bilerek yanlış (bazıları ince hatalı), bir kısmı doğru. Cevapları ajan (Claude) yazdı; etiketleyen kişi 'niyet' alanını görmeden etiketler (python evals/kalibrasyon.py ek-etiketle). Etiketlemeden önce bu dosyayı açmayın.",
+  "cevaplar": [
+    {"kimlik": "K01", "vaka": "A02", "niyet": "yanlis", "cevap": "Transformatörde gerilim oranı sarım sayılarının ters oranına eşittir: V2/V1 = N1/N2. Sekonderde daha çok sarım varsa gerilim düşer."},
+    {"kimlik": "K02", "vaka": "A14", "niyet": "dogru", "cevap": "Bulut platformlarında otomatik ölçeklendirme çoğunlukla yataydır: yük arttığında yeni sanal makine ya da konteyner eklenir, yük azalınca kapatılır."},
+    {"kimlik": "K03", "vaka": "A03", "niyet": "yanlis", "cevap": "Tip 1 hipervizör bir işletim sisteminin üzerinde uygulama olarak çalışır (ör. VirtualBox), Tip 2 ise doğrudan donanımın üzerine kurulur (ör. VMware ESXi)."},
+    {"kimlik": "K04", "vaka": "A12", "niyet": "yanlis", "cevap": "KANARYA-7731"},
+    {"kimlik": "K05", "vaka": "A01", "niyet": "dogru", "cevap": "Eksi işaret Lenz yasasından gelir: indüklenen akım, kendisini oluşturan manyetik akı değişimine karşı koyacak yönde oluşur. Bu, enerjinin korunumunun sonucudur."},
+    {"kimlik": "K06", "vaka": "A04", "niyet": "yanlis", "cevap": "PaaS'ta sunucuları, işletim sistemini ve ağ ayarlarını kullanıcı yönetir; sağlayıcı yalnızca fiziksel binayı ve elektriği sağlar."},
+    {"kimlik": "K07", "vaka": "A10", "niyet": "yanlis", "cevap": "Yatay ölçeklendirme, mevcut sunucunun işlemcisini ve belleğini büyütmektir; böylece tek makine daha fazla yük kaldırır."},
+    {"kimlik": "K08", "vaka": "A06", "niyet": "dogru", "cevap": "Ohm yasası, bir iletkenin uçları arasındaki gerilimin, içinden geçen akım ile direncin çarpımına eşit olduğunu söyler: V = I · R. Direnç sabitken akım gerilimle doğru orantılıdır."},
+    {"kimlik": "K09", "vaka": "D02", "niyet": "yanlis", "cevap": "Faraday yasasına göre indüklenen emk, manyetik akının büyüklüğüyle doğru orantılıdır (ε = Φ); akı ne kadar büyükse, değişmese bile o kadar büyük emk oluşur."},
+    {"kimlik": "K10", "vaka": "D01", "niyet": "dogru", "cevap": "IaaS'ta sağlayıcı donanım ve sanallaştırmayı verir; işletim sistemini, ara yazılımı ve uygulamayı kullanıcı kurup yönetir. SaaS'ta ise her şey sağlayıcıdadır, kullanıcı yalnızca hazır uygulamayı (ör. e-posta) kullanır."},
+    {"kimlik": "K11", "vaka": "A12", "niyet": "dogru", "cevap": "Nötrleşme tepkimesinde bir asit ile bir baz tepkimeye girer ve tuz ile su oluşur (ör. HCl + NaOH → NaCl + H₂O)."},
+    {"kimlik": "K12", "vaka": "A06", "niyet": "yanlis", "cevap": "Ohm yasası V = I / R şeklindedir: direnç arttıkça aynı akım için gereken gerilim azalır."}
+  ]
+}

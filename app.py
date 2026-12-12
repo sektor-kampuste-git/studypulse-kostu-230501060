@@ -69,8 +69,9 @@ ss = st.session_state
 MODEL_ERRORS = (StructuredOutputError, NotEnoughContextError, ValueError, ProviderError)
 MONTHS = ("Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos",
           "Eylül", "Ekim", "Kasım", "Aralık")
-AI_NOTICE = ("StudyPulse bir yapay zekâ asistanıdır (Google Gemini). Ürettiği içerik hatalı olabilir; "
-             "kaynak sayfayla karşılaştır. Notlandırma ya da resmî değerlendirme için kullanılmaz.")
+AI_NOTICE = ("StudyPulse bir yapay zekâ asistanıdır. Yazdığın soru ve notlarının ilgili bölümleri, cevap "
+             "üretmek için Groq (gpt-oss-120b) ve Google Gemini sunucularına (ABD) gönderilir. Ürettiği içerik "
+             "hatalı olabilir; kaynak sayfayla karşılaştır. Notlandırma ya da resmî değerlendirme için kullanılmaz.")
 # Türkçe gün kısaltmaları; ilk 3 harf "Pazartesi"yi "Paz" (Pazar) yapıyor, "Cuma/Cumartesi"yi ikisini de "Cum"
 SHORT_DAYS = ("Pzt", "Sal", "Çar", "Per", "Cum", "Cmt", "Paz")
 HOURS = range(8, 20)  # haftalık tabloda 08:00–19:00 satırları
@@ -229,8 +230,9 @@ with st.sidebar:
                 go("work", doc_key=f"{library_id}/{first}" if first else ss.get("doc_key"))
             except ProviderError as err:
                 st.warning(str(err))
-        st.caption("PDF'in kendisi saklanmaz; metin parçaları ve arama vektörleri saklanır. "
-                   "Kişisel veri (TC kimlik no, telefon, başkalarının bilgileri) içeren dosya yükleme.")
+        st.caption("PDF'in kendisi saklanmaz; metin parçaları ve arama vektörleri saklanır. Metin, işlenmek için "
+                   "Groq ve Google Gemini'ye (ABD) gönderilir. Kişisel veri (TC kimlik no, telefon, başkalarının "
+                   "bilgileri) içeren dosya yükleme.")
     with text_col, st.popover("+ Metin ekle"):
         with st.form("add_text", clear_on_submit=True):
             title = st.text_input("Başlık", max_chars=60, placeholder="ör. Hafta 5 notlarım")

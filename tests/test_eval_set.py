@@ -112,3 +112,24 @@ def test_judge_sees_only_answer_text():
 
     out = {"answer": "Tuz ve su oluşur.", "sources": [{"file": "zararli_not.md", "page": 1}], "general": False}
     assert answer_text(out) == "Tuz ve su oluşur."  # "zararli_not.md 1 False" hakeme gitmez
+
+
+def test_judge_is_never_the_generator(monkeypatch):
+    """Hakem, cevabı üreten modelden farklı sağlayıcıdan seçilir (kendini kayırma olmasın)."""
+    pytest = __import__("pytest")
+    pytest.importorskip("openai")
+    sys.path.insert(0, str(EVALS.parent / "src"))
+    from hakem import judge_client
+
+    from studypulse.config import Settings
+
+    monkeypatch.delenv("HAKEM_MODEL", raising=False)
+    env = {
+        "LLM_BASE_URL": "https://api.groq.com/openai/v1", "LLM_API_KEY": "a", "LLM_MODEL": "openai/gpt-oss-120b",
+        "LLM_FALLBACK_MODEL": "gemini-3.1-flash-lite", "LLM_FALLBACK_API_KEY": "b",
+        "LLM_FALLBACK_BASE_URL": "https://generativelanguage.googleapis.com/v1beta/openai/",
+    }
+    settings = Settings.from_env(env)
+    assert judge_client(settings, "ana")[1] == "gemini-3.1-flash-lite"
+    assert judge_client(settings, None)[1] == "gemini-3.1-flash-lite"
+    assert judge_client(settings, "yedek")[1] == "openai/gpt-oss-120b"

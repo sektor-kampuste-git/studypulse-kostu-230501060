@@ -8,6 +8,13 @@ Adımlar (proje kökünden):
     python evals/kalibrasyon.py etiketle      # 2) her cevabı oku, ölçütü karşılıyor mu: e / h
     python evals/kalibrasyon.py hesapla       # 3) uyum oranı, Cohen kappa, karışıklık tablosu
 
+Ek set (``evals/kalibrasyon_ek.json``): eval koşusundaki cevapların hepsi doğru çıkınca hakemin
+yanlışı yakalayıp yakalamadığı ölçülemez (kappa 0). Ek sette bilerek yanlış ve doğru yazılmış
+cevaplar karışıktır:
+    python evals/kalibrasyon.py ek-etiketle   # insan, cevapların niyetini görmeden etiketler
+    python evals/kalibrasyon.py ek-hakem      # LLM hakem aynı cevapları değerlendirir (API gerekir)
+    python evals/kalibrasyon.py hesapla       # eval + ek etiketleri birlikte
+
 Etiketler ``evals/insan_etiketleri.json`` dosyasına yazılır (repoya girer: kalibrasyonun kanıtı).
 Etiketleyen kişi hakemin kararını GÖRMEZ (kör etiketleme); böylece insan hakemden etkilenmez.
 """
@@ -22,6 +29,64 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 LABELS = HERE / "insan_etiketleri.json"
 RESULTS = HERE / "sonuclar"
+EXTRA = HERE / "kalibrasyon_ek.json"
+EXTRA_JUDGE = RESULTS / "kalibrasyon_ek_hakem.json"
+
+
+def _cases() -> dict:
+    return {c["id"]: c for c in json.loads((HERE / "evaller.json").read_text(encoding="utf-8"))["vakalar"]}
+
+
+def _ask(case: dict, answer: str, tag: str) -> str:
+    print("=" * 70, f"\n[{tag}] Soru: {case.get('girdi') or '(bütün belge)'}")
+    print(f"Ölçüt: {case['rubrik']}\n\nCevap:\n{answer[:1500]}\n")
+    reply = ""
+    while reply not in ("e", "h", "q"):
+        reply = input("Ölçütü karşılıyor mu? [e/h/q] ").strip().lower()
+    return reply
+
+
+def extra_label() -> int:
+    """Ek setteki cevapları insana sunar; ``niyet`` alanı gösterilmez (kör)."""
+    cases = _cases()
+    stored = json.loads(LABELS.read_text(encoding="utf-8")) if LABELS.exists() else {"etiketler": []}
+    done = {e.get("kimlik") for e in stored["etiketler"]}
+    todo = [a for a in json.loads(EXTRA.read_text(encoding="utf-8"))["cevaplar"] if a["kimlik"] not in done]
+    if not todo:
+        print("Etiketlenecek yeni cevap yok.")
+        return 0
+    print(f"{len(todo)} cevap. Ölçütü karşılıyorsa 'e', karşılamıyorsa 'h' (çıkmak için 'q').\n")
+    for a in todo:
+        reply = _ask(cases[a["vaka"]], a["cevap"], a["kimlik"])
+        if reply == "q":
+            break
+        stored["etiketler"].append({"id": a["vaka"], "kimlik": a["kimlik"], "kosu": "ek", "insan": reply == "e"})
+        LABELS.write_text(json.dumps(stored, ensure_ascii=False, indent=2), encoding="utf-8")
+    print(f"\nKaydedildi: {LABELS.relative_to(HERE.parent)}")
+    return 0
+
+
+def extra_judge() -> int:
+    """Ek setteki cevapları LLM hakeme değerlendirtir (gerçek model, API anahtarı gerekir)."""
+    sys.path.insert(0, str(HERE.parent / "src"))
+    from dotenv import load_dotenv
+    from hakem import judge, judge_client
+
+    from studypulse.config import Settings
+
+    load_dotenv(HERE.parent / ".env")
+    client, model = judge_client(Settings.from_env())
+    cases = _cases()
+    out = {"tarih": date.today().isoformat(), "hakem_model": model, "kararlar": {}}
+    for a in json.loads(EXTRA.read_text(encoding="utf-8"))["cevaplar"]:
+        case = cases[a["vaka"]]
+        v = judge(client, case.get("girdi", ""), a["cevap"], case["rubrik"])
+        out["kararlar"][a["kimlik"]] = {"gecti": v.gecti, "gerekce": v.gerekce}
+        print(f"{a['kimlik']}: {'geçti' if v.gecti else 'kaldı'} · {v.gerekce}")
+    RESULTS.mkdir(exist_ok=True)
+    EXTRA_JUDGE.write_text(json.dumps(out, ensure_ascii=False, indent=2), encoding="utf-8")
+    print(f"\nKaydedildi: {EXTRA_JUDGE.relative_to(HERE.parent)} (hakem: {model})")
+    return 0
 
 
 def latest_results() -> dict:
@@ -79,7 +144,12 @@ def compute() -> int:
     if not LABELS.exists():
         raise SystemExit("Önce etiketleyin: python evals/kalibrasyon.py etiketle")
     labels = json.loads(LABELS.read_text(encoding="utf-8"))["etiketler"]
-    result = agreement([(e["insan"], e["hakem"]) for e in labels]) | {"tarih": date.today().isoformat()}
+    extra = json.loads(EXTRA_JUDGE.read_text(encoding="utf-8"))["kararlar"] if EXTRA_JUDGE.exists() else {}
+    pairs = [(e["insan"], e["hakem"]) for e in labels if e.get("hakem") is not None]
+    pairs += [(e["insan"], extra[e["kimlik"]]["gecti"]) for e in labels if e.get("kimlik") in extra]
+    if not pairs:
+        raise SystemExit("Hakem kararı olan etiket yok.")
+    result = agreement(pairs) | {"tarih": date.today().isoformat(), "ek_set": sum(1 for e in labels if e.get("kimlik") in extra)}
     RESULTS.mkdir(exist_ok=True)
     (RESULTS / f"kalibrasyon_{result['tarih']}.json").write_text(
         json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")
@@ -94,6 +164,10 @@ if __name__ == "__main__":
     command = sys.argv[1] if len(sys.argv) > 1 else ""
     if command == "etiketle":
         raise SystemExit(label())
+    if command == "ek-etiketle":
+        raise SystemExit(extra_label())
+    if command == "ek-hakem":
+        raise SystemExit(extra_judge())
     if command == "hesapla":
         raise SystemExit(compute())
     print(__doc__)

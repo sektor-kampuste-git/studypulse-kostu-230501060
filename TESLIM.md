@@ -41,7 +41,7 @@
 
 ## Maliyet
 
-- İstek başına: $0,0004 (zihin haritası) – $0,0023 (10 soruluk sınav + doğrulama çağrısı) · aylık tahmin (1.000 kullanıcı, kullanıcı başına günde ~5 istek): ≈ $112 · kaldıraçlar: günün İngilizce soruları seviye başına günde bir kez üretilip herkese aynısı verilir, kaydedilen çıktıların bedava tekrar açılması, oturum içi okuma önbelleği, ilgisiz soruda kaynaklı çağrı yapılmaması, ölçümle en hızlı ve ucuz model ana (Groq), yedek başka sağlayıcıda yalnızca meşgulken, `max_tokens`, bağlam sınırı, `reasoning_effort=minimal`
+- İstek başına (7 Aralık eval koşusunda ölçülen tokenlarla): $0,0002 (asistan) – $0,0022 (10 soruluk sınav + doğrulama çağrısı) · aylık (1.000 kullanıcı, kullanıcı başına günde ~5 istek): ölçümle ≈ $84, gerçek PDF boyutunda üst sınır ≈ $112 · kaldıraçlar: günün İngilizce soruları seviye başına günde bir kez üretilip herkese aynısı verilir, kaydedilen çıktıların bedava tekrar açılması, oturum içi okuma önbelleği, ilgisiz soruda kaynaklı çağrı yapılmaması, ölçümle en hızlı ve ucuz model ana (Groq), yedek başka sağlayıcıda yalnızca meşgulken, `max_tokens`, bağlam sınırı, `reasoning_effort=minimal`
 
 ## Güvenlik ve yönetişim
 
@@ -60,6 +60,6 @@
 
 ## Bilinen eksikler ve sonraki adım
 
-- Eval derlemi küçük (3 not); pilotta gerçek öğrenci notlarıyla (izinli, anonim) 50+ vakaya çıkarmak
+- Eval derlemi küçük (4 not: 2 ders notu, 1 talimatlı, 1 sentetik kişisel veri); pilotta gerçek öğrenci notlarıyla (izinli, anonim) 50+ vakaya çıkarmak
 - Öğrenme etkisi ölçülmedi: StudyPulse ile çalışan ve kendi hazırlayan öğrenci grupları arasında mini sınav karşılaştırması
 - Üretim hızı (streaming) ve iz kayıtlarının kalıcı bir izleme servisine (Langfuse) taşınması

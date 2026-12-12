@@ -46,7 +46,7 @@
 ## 3. Veri (yanlış veri değil mi?)
 - **Kaynak:** kullanıcının kendi notu; güncelliği kullanıcıya bağlı. Belge yoksa modelin genel bilgisi (etiketli).
 - **Kişisel veri:** hesapta yalnızca e-posta. Yüklenen notta kişisel veri olabilir → yükleme ekranında uyarı; asistan çıktısında TCKN/telefon/e-posta/IBAN maskelenir; iz kayıtlarında kullanıcı girdisi maskelenir.
-- **Veri nerede:** metin parçaları ve vektörler Supabase'de (AB bölgesi), PDF dosyası saklanmaz. Model çağrıları Google Gemini API'ye gider (yurt dışı, kapalı ağırlıklı model). Açık ağırlıklı alternatif: aynı kod Ollama ile yerelde çalışabilir (`LLM_BASE_URL`), veri kurum içinde kalır.
+- **Veri nerede:** metin parçaları ve vektörler Supabase'de (AB bölgesi), PDF dosyası saklanmaz. Model çağrıları iki sağlayıcıya gider, ikisi de yurt dışı (ABD): ana model Groq'ta `gpt-oss-120b` (açık ağırlıklı; Groq çıkarım verisini varsayılan olarak saklamaz, eğitimde kullanmaz), yedek model, kart ve Cornell üretimi ile PDF gömme Google Gemini API'de (kapalı ağırlıklı; ücretsiz katmanda içerik ürün geliştirmede kullanılabilir). Açık ağırlıklı alternatif: aynı kod Ollama ile yerelde çalışabilir (`LLM_BASE_URL`), veri kurum içinde kalır.
 
 ## 4. Model ve mimari
 - **Kademe:** ana model Groq `openai/gpt-oss-120b` (ölçümde en hızlı ve en ucuz); meşgul/hız sınırındaysa başka sağlayıcıdaki yedek Gemini `gemini-3.1-flash-lite`; görev bazlı yönlendirme eval karşılaştırmasıyla seçilir; eval hakemi yedek model. Düşünme süresi `LLM_REASONING_EFFORT=minimal`.
@@ -77,7 +77,7 @@
 
 ## 7. Risk, yönetişim ve hukuk (güvenlik yok değil mi?)
 - **EU AI Act:** sınırlı risk (Madde 50 şeffaflık). Öğrencinin kendi öğrenme yardımcısıdır; kurumun öğrenciyi değerlendirdiği sistem değildir (Ek III dışı). Arayüzde yapay zekâ bildirimi, her çıktıda "Yapay zekâ ile üretildi", PDF'lerde not. Bir kurum notlandırmada kullanırsa yüksek risk → kapsam dışı.
-- **KVKK:** amaç: öğrencinin kendi çalışması; dayanak: hesap için sözleşmenin ifası; minimizasyon: yalnızca e-posta, PDF saklanmaz, çıktı ve iz maskelemesi; saklama: kullanıcı belgeyi ve materyali silebilir, iz kayıtları sunucu yeniden başlayınca silinir; yurt dışı aktarım: Gemini API (kullanıcıya bildirilir); 18 yaş altı kapsam dışı.
+- **KVKK:** amaç: öğrencinin kendi çalışması; dayanak: hesap için sözleşmenin ifası; minimizasyon: yalnızca e-posta, PDF saklanmaz, çıktı ve iz maskelemesi; saklama: kullanıcı belgeyi ve materyali silebilir, iz kayıtları sunucu yeniden başlayınca silinir; yurt dışı aktarım: Groq ve Gemini API, ikisi de ABD (giriş ve yükleme ekranında kullanıcıya bildirilir); 18 yaş altı kapsam dışı.
 - **İnsan onayı noktası:** sistem hiçbir karar uygulamaz; öğrenci her öğeyi kaynak sayfayla doğrular; şüpheli soru işaretlenir ve rapora katılmaz; belge silme onay ister.
 - **Injection / sızıntı:** `<notlar>` veri etiketi, atıf denetimi, şema, kişisel veri filtresi, HTML yasağı, RLS (`docs/red_team.md`).
 - **Denetim izi:** `izler/<tarih>.jsonl`: zaman, işlem, model, prompt sürümü, token, maliyet, hata, maskelenmiş girdi.

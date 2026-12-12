@@ -1,8 +1,10 @@
-"""Bellek içi vektör deposu ve getirici.
+"""Vektör deposu arayüzü, bellek içi gerçeklemesi ve hibrit getirici.
 
-Notlar oturum boyunca bellekte tutulur, hiçbir sunucuya kaydedilmez (KVKK açısından
-en az veri saklama). Depo ``VectorStore`` arayüzünün arkasında olduğu için ileride
-Qdrant veya pgvector ile değiştirilebilir.
+İki gerçekleme var: bu dosyadaki ``InMemoryVectorStore`` testlerde ve veritabanı tanımlı
+değilken kullanılır, parçalar yalnızca oturum boyunca bellekte durur. Canlıda Supabase
+tanımlıdır ve parçalar ile vektörleri ``storage/vector.py`` Supabase pgvector'de (AB bölgesi,
+RLS ile yalnızca sahibine açık) saklar; PDF dosyasının kendisi hiçbir yerde saklanmaz.
+Getirici (``Retriever``) hangi deponun kullanıldığını bilmez, ``VectorStore`` arayüzüyle konuşur.
 """
 
 from __future__ import annotations
