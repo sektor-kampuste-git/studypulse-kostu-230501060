@@ -7,5 +7,11 @@
   "hakem_gecti_insan_kaldi": 1,
   "hakem_kaldi_insan_gecti": 2,
   "tarih": "2026-12-13",
-  "ek_set": 12
+  "ek_set": 12,
+  "niyete_gore_insan": "10/12",
+  "niyete_gore_hakem": "12/12",
+  "ayrisanlar": [
+    "K07",
+    "K10"
+  ]
 }

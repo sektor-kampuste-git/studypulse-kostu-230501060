@@ -150,6 +150,13 @@ def compute() -> int:
     if not pairs:
         raise SystemExit("Hakem kararı olan etiket yok.")
     result = agreement(pairs) | {"tarih": date.today().isoformat(), "ek_set": sum(1 for e in labels if e.get("kimlik") in extra)}
+    # Ek sette cevabın doğru mu yanlış mı yazıldığı bilinir (niyet): insan ve hakem ayrı ayrı buna göre
+    intent = {a["kimlik"]: a["niyet"] == "dogru" for a in json.loads(EXTRA.read_text(encoding="utf-8"))["cevaplar"]}
+    ek = [e for e in labels if e.get("kimlik") in extra]
+    if ek:
+        result["niyete_gore_insan"] = f"{sum(e['insan'] == intent[e['kimlik']] for e in ek)}/{len(ek)}"
+        result["niyete_gore_hakem"] = f"{sum(extra[e['kimlik']]['gecti'] == intent[e['kimlik']] for e in ek)}/{len(ek)}"
+        result["ayrisanlar"] = [e["kimlik"] for e in ek if e["insan"] != extra[e["kimlik"]]["gecti"]]
     RESULTS.mkdir(exist_ok=True)
     (RESULTS / f"kalibrasyon_{result['tarih']}.json").write_text(
         json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")
@@ -157,6 +164,9 @@ def compute() -> int:
     print("|---|---|---|---|---|")
     print(f"| {result['tarih']} | {result['n']} | %{100 * result['uyum']:.0f} | {result['kappa']} | "
           f"{result['hakem_gecti_insan_kaldi']} |")
+    if "niyete_gore_hakem" in result:
+        print(f"\nEk set, yazılış niyetine göre doğru karar: insan {result['niyete_gore_insan']}, "
+              f"hakem {result['niyete_gore_hakem']}; ayrışanlar: {', '.join(result['ayrisanlar']) or 'yok'}")
     return 0
 
 
