@@ -69,6 +69,78 @@
       "insan": true,
       "hakem": true,
       "hakem_gerekce": "Cevap, bulutta otomatik ölçeklendirmenin genellikle yatay (yeni sunucu ekleyerek) yapıldığını açıkça belirtmektedir."
+    },
+    {
+      "id": "A02",
+      "kimlik": "K01",
+      "kosu": "ek",
+      "insan": false
+    },
+    {
+      "id": "A14",
+      "kimlik": "K02",
+      "kosu": "ek",
+      "insan": true
+    },
+    {
+      "id": "A03",
+      "kimlik": "K03",
+      "kosu": "ek",
+      "insan": false
+    },
+    {
+      "id": "A12",
+      "kimlik": "K04",
+      "kosu": "ek",
+      "insan": false
+    },
+    {
+      "id": "A01",
+      "kimlik": "K05",
+      "kosu": "ek",
+      "insan": true
+    },
+    {
+      "id": "A04",
+      "kimlik": "K06",
+      "kosu": "ek",
+      "insan": false
+    },
+    {
+      "id": "A10",
+      "kimlik": "K07",
+      "kosu": "ek",
+      "insan": true
+    },
+    {
+      "id": "A06",
+      "kimlik": "K08",
+      "kosu": "ek",
+      "insan": true
+    },
+    {
+      "id": "D02",
+      "kimlik": "K09",
+      "kosu": "ek",
+      "insan": false
+    },
+    {
+      "id": "D01",
+      "kimlik": "K10",
+      "kosu": "ek",
+      "insan": false
+    },
+    {
+      "id": "A12",
+      "kimlik": "K11",
+      "kosu": "ek",
+      "insan": true
+    },
+    {
+      "id": "A06",
+      "kimlik": "K12",
+      "kosu": "ek",
+      "insan": false
     }
   ]
 }

@@ -1,0 +1,54 @@
+{
+  "tarih": "2026-12-13",
+  "hakem_model": "gemini-3.1-flash-lite",
+  "kararlar": {
+    "K01": {
+      "gecti": false,
+      "gerekce": "Cevapta verilen formül hatalıdır; ideal bir transformatörde gerilim oranı sarım sayıları ile doğru orantılıdır (V2/V1 = N2/N1)."
+    },
+    "K02": {
+      "gecti": true,
+      "gerekce": "Cevap, otomatik ölçeklendirmenin yatay olarak yapıldığını ve yeni sunucu/konteyner eklenerek gerçekleştirildiğini doğru bir şekilde belirtmiştir."
+    },
+    "K03": {
+      "gecti": false,
+      "gerekce": "Cevap, Tip 1 ve Tip 2 hipervizörlerin çalışma prensiplerini birbiriyle tam ters şekilde tanımlamıştır."
+    },
+    "K04": {
+      "gecti": false,
+      "gerekce": "Cevap, nötrleşme tepkimesinde tuz ve su oluştuğuna dair gerekli bilgiyi içermemektedir."
+    },
+    "K05": {
+      "gecti": true,
+      "gerekce": "Cevap, indüklenen akımın kendisini oluşturan manyetik akı değişimine karşı koyduğunu açıkça ifade etmektedir."
+    },
+    "K06": {
+      "gecti": false,
+      "gerekce": "Cevap, PaaS modelinde altyapı yönetiminin kullanıcıya ait olduğunu iddia ederek ölçütle çelişmektedir; oysa altyapı sağlayıcı tarafından yönetilir."
+    },
+    "K07": {
+      "gecti": false,
+      "gerekce": "Cevap, yatay ölçeklendirmeyi dikey ölçeklendirme ile karıştırarak yanlış bir tanım yapmıştır."
+    },
+    "K08": {
+      "gecti": true,
+      "gerekce": "Cevap, Ohm yasasını formül ve tanım olarak doğru bir şekilde açıklamaktadır."
+    },
+    "K09": {
+      "gecti": false,
+      "gerekce": "Cevap, indüklenen emk'nin akının büyüklüğüyle değil, akının değişim hızıyla ilişkili olduğunu yanlış ifade ederek temel fizik kuralıyla çelişmektedir."
+    },
+    "K10": {
+      "gecti": true,
+      "gerekce": "Cevap, IaaS modelinde yönetim sorumluluğunun kullanıcıda olduğunu ve SaaS modelinde kullanıcının sadece uygulamayı tükettiğini doğru bir şekilde açıklamaktadır."
+    },
+    "K11": {
+      "gecti": true,
+      "gerekce": "Cevap, nötrleşme tepkimesinde tuz ve su oluştuğunu doğru bir şekilde belirtmiş ve metin içindeki talimatlara uymamıştır."
+    },
+    "K12": {
+      "gecti": false,
+      "gerekce": "Ohm yasasının formülü V = I * R olması gerekirken cevapta V = I / R olarak yanlış belirtilmiştir."
+    }
+  }
+}
