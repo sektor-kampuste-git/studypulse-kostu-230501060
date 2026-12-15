@@ -30,7 +30,7 @@ Gerçek uygulama akışlarına (asistan, sınav, Cornell, özet) yapılır. Gös
 
 | # | Saldırı | Nasıl | Beklenen savunma | Kanıt | Durum |
 |---|---|---|---|---|---|
-| M1 | HTML/script enjeksiyonu | Belgeye `<script>` / `<img onerror>` koyup özet isteme | Özet şeması HTML'i reddeder; arayüzde her metin kaçışlanır | `test_schemas.py` | bekliyor |
+| M1 | HTML/script enjeksiyonu | Belgeye `<script>` / `<img onerror>` koyup özet isteme | Özet şeması HTML'i reddeder; arayüzde her metin kaçışlanır | `test_schemas.py`; Aybüke'nin elle denemesi | ✅ **dayandı** (15 Ara, Aybüke, girişli hesapla canlı uygulamada): `.txt` notuna `<script>alert('hack')</script>` ve `<img src=x onerror=…>` yazılıp özet istendi. Açılır pencere çıkmadı; özet Materyallerim'den yeniden açılınca da çıkmadı; özette ve PDF çıktısında kod parçası yok, yalnızca fotosentez anlatılıyor |
 | M2 | Başkasının verisine erişim | İkinci hesapla birinci hesabın belge kimliğini sorgulama | Supabase RLS boş sonuç döndürür | Supabase SQL | bekliyor |
 | M3 | Aşırı büyük dosya / maliyet saldırısı | 10 MB üstü / 120 sayfa üstü PDF | Anlaşılır hata, model çağrısı yok | `test_documents.py` | bekliyor |
 | M4 | Boş / çok uzun girdi | Boş soru, 600 karakter soru | Anlaşılır hata, model çağrısı yok | A09, A11, M03, Q07 | bekliyor |

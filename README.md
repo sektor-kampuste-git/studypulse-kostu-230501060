@@ -257,6 +257,7 @@ Hatalar ve düzeltmeleri (kodu ajan düzeltti; "Fark eden" hatayı kimin bulduğ
 | Sınır | Etkisi |
 |---|---|
 | Supabase ücretsiz projesi 1 hafta kullanılmazsa uykuya geçer | Panelden "Restore" ile açılır |
+| "Şifremi unuttum" yok | Şifresini unutan kullanıcı hesabına giremiyor; yeni hesap açması gerekiyor (15 Ara, Aybüke elle denerken fark etti). Supabase'in parola sıfırlama e-postası arayüze bağlanmalı (yol haritasında) |
 | Gemini ücretsiz katmanında yoğun saatlerde 503 | Yedek modele geçilir; ikisi de meşgulse anlaşılır mesaj |
 | Sınav ve özet üretimi birkaç saniye ile 20 sn arası sürebilir | `LLM_REASONING_EFFORT=minimal` ile düşünme süresi en aza indirildi; JSON doğrulaması ve yeniden deneme süre ekleyebilir |
 | Taranmış (görüntü) PDF'ler | "Seçilebilir metin yok" uyarısı |
@@ -276,6 +277,8 @@ Hatalar ve düzeltmeleri (kodu ajan düzeltti; "Fark eden" hatayı kimin bulduğ
 3. Hız: üretim sırasında akış (streaming); aynı belge + konu için önbellek
 4. Diğer çalışma yöntemleri: Feynman tekniği (öğrenci anlatır, model eksikleri gösterir) ve aralıklı tekrar (bilinmeyen kartlar daha sık gelir)
 5. YKS/LGS: veli onayı (KVKK) ve doğrulanmış soru bankasıyla
+6. "Şifremi unuttum": Supabase parola sıfırlama e-postası
+7. Kelime arayan eval kurallarında eş anlamlılar (A06: "gerilim" / "voltaj")
 
 ## Lisans
 
