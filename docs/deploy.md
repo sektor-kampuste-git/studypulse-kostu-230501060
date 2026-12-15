@@ -50,4 +50,4 @@ Supabase'de yalnızca **publishable** anahtar kullanılır; `service_role` / `se
 | Giriş sayfası açılıyor | Defter örneği ve giriş formu |
 | "Girişsiz dene" → bir konu yaz → **Sınav hazırla** | Pencerede 10 soru, altında "Yapay zekâ ile üretildi" satırı |
 | Hesap oluştur → PDF yükle → **Özet hazırla** | Sayfa kaynaklı özet; Supabase'de `sources` tablosunda parçalar |
-| Uygulama bir süre açılmazsa | Uyur; ölçülen ilk açılış 29,3 sn (15 Ara 2026), README "Sınırlar" |
+| Uygulama bir süre açılmazsa | Uyur; ölçülen ilk açılış 31,3 sn (15 Ara 2026), README "Sınırlar" |

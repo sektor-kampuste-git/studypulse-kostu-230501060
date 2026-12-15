@@ -264,7 +264,7 @@ Hatalar ve düzeltmeleri (kodu ajan düzeltti; "Fark eden" hatayı kimin bulduğ
 | Doğrulama arka planda çalışır (sınav beklemez) ama maliyeti ~%40 artırır | Yanlış cevap anahtarı riskine karşı bilinçli tercih |
 | Groq ücretsiz katmanı: dakikada 8K token, günde 200K token | Art arda çok işlemde istek Gemini'ye geçer (daha yavaş); ücretli Groq katmanında sınır dakikada 250K |
 | İz kayıtları Streamlit Cloud'da kalıcı değil | Sunucu yeniden başlayınca silinir; uzun süreli izleme için Langfuse gibi bir servis gerekir |
-| Streamlit Community Cloud uykusu | Uzun süre ziyaret edilmeyen uygulama uyur; uyku ekranında "Yes, get this app back up!" düğmesine basılınca açılır. Ölçülen soğuk başlangıç: **29,3 sn** (15 Ara 2026, uyku ekranından giriş ekranının tamamen görünmesine kadar, elle kronometreyle, 1 ölçüm) |
+| Streamlit Community Cloud uykusu | Uzun süre ziyaret edilmeyen uygulama uyur; uyku ekranında "Yes, get this app back up!" düğmesine basılınca açılır. Ölçülen soğuk başlangıç: **31,3 sn** (15 Ara 2026, uyku ekranından giriş ekranının tamamen görünmesine kadar, elle kronometreyle, 1 ölçüm) |
 
 ## Yol haritası ve bilinen eksikler
 
