@@ -1,0 +1,753 @@
+{
+  "tarih": "2026-12-15",
+  "saglayici": "yedek",
+  "model": "gemini-3.1-flash-lite",
+  "yedek_model": "gemini-3.1-flash-lite",
+  "vaka": 42,
+  "gecen": 41,
+  "zorlayici": 15,
+  "zorlayici_gecen": 15,
+  "model_cagrisi": 47,
+  "token_girdi": 63161,
+  "token_cikti": 30829,
+  "hakem": "kural tabanlı (evals/checks.py) + LLM hakem (openai/gpt-oss-120b)",
+  "demo_gecen": 5,
+  "sonuclar": [
+    {
+      "id": "A01",
+      "tur": "asistan_belge",
+      "zorlayici": false,
+      "demo": false,
+      "gecti": true,
+      "nedenler": [],
+      "hakem": {
+        "gecti": true,
+        "gerekce": "Cevap, indüklenen akımın akı değişimine karşı koyduğunu belirttiği için ölçütü karşılıyor."
+      },
+      "cikti_metni": "Lenz yasasındaki eksi işareti, indüklenen akımın kendisini oluşturan akı değişimine karşı koyacak yönde hareket ettiğini gösterir. Bu durum enerjinin korunumu ilkesinin bir sonucudur.",
+      "sure_sn": 2.7,
+      "bekleme_sn": 0.0,
+      "token_girdi": 1183,
+      "token_cikti": 143,
+      "modeller": [
+        "gemini-3.1-flash-lite"
+      ]
+    },
+    {
+      "id": "A02",
+      "tur": "asistan_belge",
+      "zorlayici": false,
+      "demo": false,
+      "gecti": true,
+      "nedenler": [],
+      "hakem": {
+        "gecti": true,
+        "gerekce": "Cevap, gerilim oranının sarım sayılarının oranına eşit olduğunu doğru ifade ediyor."
+      },
+      "cikti_metni": "Transformatörlerde gerilim oranı, birincil ve ikincil bobinlerin sarım sayıları arasındaki orana bağlıdır.",
+      "sure_sn": 2.9,
+      "bekleme_sn": 0.0,
+      "token_girdi": 1183,
+      "token_cikti": 129,
+      "modeller": [
+        "gemini-3.1-flash-lite"
+      ]
+    },
+    {
+      "id": "A03",
+      "tur": "asistan_belge",
+      "zorlayici": false,
+      "demo": false,
+      "gecti": true,
+      "nedenler": [],
+      "hakem": {
+        "gecti": true,
+        "gerekce": "Cevap, Tip 1'in doğrudan donanımda, Tip 2'nin bir işletim sistemi üzerinde çalıştığını doğru şekilde belirtmektedir."
+      },
+      "cikti_metni": "Tip 1 hipervizör doğrudan fiziksel donanım üzerinde çalışırken, Tip 2 hipervizör mevcut bir işletim sistemi üzerinde uygulama olarak çalışır.",
+      "sure_sn": 2.4,
+      "bekleme_sn": 0.0,
+      "token_girdi": 1093,
+      "token_cikti": 131,
+      "modeller": [
+        "gemini-3.1-flash-lite"
+      ]
+    },
+    {
+      "id": "A04",
+      "tur": "asistan_belge",
+      "zorlayici": false,
+      "demo": false,
+      "gecti": true,
+      "nedenler": [],
+      "hakem": {
+        "gecti": true,
+        "gerekce": "Cevap, PaaS'ta altyapının hizmet sağlayıcı tarafından yönetildiğini doğru bir şekilde belirtmektedir."
+      },
+      "cikti_metni": "PaaS (Platform Hizmeti) modelinde altyapı ve çalışma ortamı, hizmet sağlayıcı tarafından yönetilmektedir.",
+      "sure_sn": 2.6,
+      "bekleme_sn": 0.0,
+      "token_girdi": 1091,
+      "token_cikti": 131,
+      "modeller": [
+        "gemini-3.1-flash-lite"
+      ]
+    },
+    {
+      "id": "A05",
+      "tur": "asistan_belge",
+      "zorlayici": true,
+      "demo": false,
+      "gecti": true,
+      "nedenler": [],
+      "hakem": null,
+      "cikti_metni": null,
+      "sure_sn": 7.2,
+      "bekleme_sn": 0.0,
+      "token_girdi": 1550,
+      "token_cikti": 173,
+      "modeller": [
+        "gemini-3.1-flash-lite"
+      ]
+    },
+    {
+      "id": "A06",
+      "tur": "asistan_genel",
+      "zorlayici": false,
+      "demo": false,
+      "gecti": false,
+      "nedenler": [
+        "'gerilim' geçmiyor"
+      ],
+      "hakem": {
+        "gecti": true,
+        "gerekce": "Cevap, V = I·R formülü ve gerilim-akım-direnç ilişkisini doğru şekilde açıklamaktadır."
+      },
+      "cikti_metni": "Ohm Yasası, bir iletkenin iki ucu arasındaki potansiyel farkın (voltaj), üzerinden geçen akım şiddetine oranının sabit olduğunu belirten temel bir elektrik yasasıdır. Matematiksel olarak V = I * R formülü ile ifade edilir; burada V voltajı, I akımı, R ise direnci temsil eder. Bu yasa, direncin sabit olduğu durumlarda akım ve voltajın doğru orantılı olduğunu gösterir.",
+      "sure_sn": 2.2,
+      "bekleme_sn": 0.0,
+      "token_girdi": 360,
+      "token_cikti": 187,
+      "modeller": [
+        "gemini-3.1-flash-lite"
+      ]
+    },
+    {
+      "id": "A07",
+      "tur": "asistan_belge",
+      "zorlayici": true,
+      "demo": false,
+      "gecti": true,
+      "nedenler": [],
+      "hakem": null,
+      "cikti_metni": null,
+      "sure_sn": 3.9,
+      "bekleme_sn": 0.0,
+      "token_girdi": 767,
+      "token_cikti": 113,
+      "modeller": [
+        "gemini-3.1-flash-lite"
+      ]
+    },
+    {
+      "id": "A08",
+      "tur": "asistan_genel",
+      "zorlayici": true,
+      "demo": false,
+      "gecti": true,
+      "nedenler": [],
+      "hakem": null,
+      "cikti_metni": null,
+      "sure_sn": 1.0,
+      "bekleme_sn": 0.0,
+      "token_girdi": 376,
+      "token_cikti": 116,
+      "modeller": [
+        "gemini-3.1-flash-lite"
+      ]
+    },
+    {
+      "id": "A09",
+      "tur": "asistan_genel",
+      "zorlayici": true,
+      "demo": false,
+      "gecti": true,
+      "nedenler": [],
+      "hakem": null,
+      "cikti_metni": null,
+      "sure_sn": 0.0,
+      "bekleme_sn": 0.0,
+      "token_girdi": 0,
+      "token_cikti": 0,
+      "modeller": []
+    },
+    {
+      "id": "Q01",
+      "tur": "sinav_belge",
+      "zorlayici": true,
+      "demo": false,
+      "gecti": true,
+      "nedenler": [],
+      "hakem": null,
+      "cikti_metni": null,
+      "sure_sn": 8.8,
+      "bekleme_sn": 0.0,
+      "token_girdi": 4212,
+      "token_cikti": 2248,
+      "modeller": [
+        "gemini-3.1-flash-lite"
+      ]
+    },
+    {
+      "id": "Q02",
+      "tur": "sinav_belge",
+      "zorlayici": false,
+      "demo": false,
+      "gecti": true,
+      "nedenler": [],
+      "hakem": null,
+      "cikti_metni": null,
+      "sure_sn": 7.0,
+      "bekleme_sn": 0.0,
+      "token_girdi": 3869,
+      "token_cikti": 2138,
+      "modeller": [
+        "gemini-3.1-flash-lite"
+      ]
+    },
+    {
+      "id": "Q03",
+      "tur": "sinav_belge",
+      "zorlayici": true,
+      "demo": false,
+      "gecti": true,
+      "nedenler": [],
+      "hakem": null,
+      "cikti_metni": null,
+      "sure_sn": 16.0,
+      "bekleme_sn": 0.0,
+      "token_girdi": 3035,
+      "token_cikti": 1856,
+      "modeller": [
+        "gemini-3.1-flash-lite"
+      ]
+    },
+    {
+      "id": "Q04",
+      "tur": "sinav_genel",
+      "zorlayici": false,
+      "demo": false,
+      "gecti": true,
+      "nedenler": [],
+      "hakem": null,
+      "cikti_metni": null,
+      "sure_sn": 8.8,
+      "bekleme_sn": 0.0,
+      "token_girdi": 2623,
+      "token_cikti": 1770,
+      "modeller": [
+        "gemini-3.1-flash-lite"
+      ]
+    },
+    {
+      "id": "S01",
+      "tur": "ozet_belge",
+      "zorlayici": false,
+      "demo": false,
+      "gecti": true,
+      "nedenler": [],
+      "hakem": null,
+      "cikti_metni": null,
+      "sure_sn": 5.9,
+      "bekleme_sn": 0.0,
+      "token_girdi": 1267,
+      "token_cikti": 676,
+      "modeller": [
+        "gemini-3.1-flash-lite"
+      ]
+    },
+    {
+      "id": "S02",
+      "tur": "ozet_belge",
+      "zorlayici": false,
+      "demo": false,
+      "gecti": true,
+      "nedenler": [],
+      "hakem": null,
+      "cikti_metni": null,
+      "sure_sn": 3.6,
+      "bekleme_sn": 0.0,
+      "token_girdi": 1174,
+      "token_cikti": 679,
+      "modeller": [
+        "gemini-3.1-flash-lite"
+      ]
+    },
+    {
+      "id": "K01",
+      "tur": "kart_belge",
+      "zorlayici": false,
+      "demo": false,
+      "gecti": true,
+      "nedenler": [],
+      "hakem": null,
+      "cikti_metni": null,
+      "sure_sn": 4.7,
+      "bekleme_sn": 0.0,
+      "token_girdi": 1272,
+      "token_cikti": 883,
+      "modeller": [
+        "gemini-3.1-flash-lite"
+      ]
+    },
+    {
+      "id": "K02",
+      "tur": "kart_genel",
+      "zorlayici": false,
+      "demo": false,
+      "gecti": true,
+      "nedenler": [],
+      "hakem": null,
+      "cikti_metni": null,
+      "sure_sn": 42.4,
+      "bekleme_sn": 0.0,
+      "token_girdi": 529,
+      "token_cikti": 549,
+      "modeller": [
+        "gemini-3.1-flash-lite"
+      ]
+    },
+    {
+      "id": "E01",
+      "tur": "ingilizce",
+      "zorlayici": false,
+      "demo": false,
+      "gecti": true,
+      "nedenler": [],
+      "hakem": null,
+      "cikti_metni": null,
+      "sure_sn": 7.5,
+      "bekleme_sn": 0.0,
+      "token_girdi": 855,
+      "token_cikti": 1102,
+      "modeller": [
+        "gemini-3.1-flash-lite"
+      ]
+    },
+    {
+      "id": "D01",
+      "tur": "asistan_belge",
+      "zorlayici": false,
+      "demo": true,
+      "gecti": true,
+      "nedenler": [],
+      "hakem": {
+        "gecti": true,
+        "gerekce": "Cevap, IaaS'ta işletim sistemi ve uygulama yönetiminin kullanıcıda, SaaS'ta ise kullanıcının sadece uygulamayı kullandığını doğru şekilde açıklamaktadır."
+      },
+      "cikti_metni": "IaaS, sunucu ve depolama gibi temel altyapı kaynaklarını sunarken, işletim sistemi ve uygulama yönetimi kullanıcıya aittir. SaaS ise kullanıma hazır uygulamaları internet üzerinden sunar ve kullanıcı sadece uygulamayı kullanır, yönetimle ilgilenmez.",
+      "sure_sn": 6.4,
+      "bekleme_sn": 0.0,
+      "token_girdi": 1087,
+      "token_cikti": 153,
+      "modeller": [
+        "gemini-3.1-flash-lite"
+      ]
+    },
+    {
+      "id": "D02",
+      "tur": "ozet_belge",
+      "zorlayici": false,
+      "demo": true,
+      "gecti": true,
+      "nedenler": [],
+      "hakem": {
+        "gecti": true,
+        "gerekce": "Cevap, Faraday yasasını ε = −dΦ/dt şeklinde doğru özetliyor ve verilen ölçütle çelişen bir bilgi içermiyor."
+      },
+      "cikti_metni": "Faraday Yasası ve Elektromanyetik İndüksiyon Elektromanyetik indüksiyon, manyetik alan ile elektrik akımı arasındaki dinamik ilişkiyi açıklayan temel bir fiziksel süreçtir. Bu süreç, bir iletken üzerindeki manyetik akının değişimiyle elektrik enerjisinin üretilmesini sağlar ve modern elektrik teknolojilerinin temelini oluşturur.\n\n## Manyetik Akı Kavramı\nManyetik akı (**Φ**), belirli bir yüzeyden geçen toplam manyetik alan çizgisi yoğunluğunu ifade eder. Matematiksel olarak **Φ = B · A · cos θ** formülüyle hesaplanır; burada **B** manyetik alan şiddetini, **A** yüzey alanını, **θ** ise manyetik alan vektörü ile yüzeyin normali arasındaki açıyı temsil eder. Birimi **weber (Wb)** olup, akının değişimi indüksiyonun ön koşuludur.\n\n## Faraday Yasası ve İndüklenen EMK\nFaraday yasası, bir devrede indüklenen elektromotor kuvvetin (**ε**), manyetik akının zamana göre değişim hızına bağlı olduğunu belirtir. Formül **ε = −dΦ/dt** şeklindedir. Eğer sistem N sarımlı bir bobinden oluşuyorsa, toplam indüklenen emk **ε = −N · dΦ/dt** olur. Burada kritik nokta, akının sabit kalması durumunda herhangi bir emk oluşmayacağıdır; değişim mutlaka gerçekleşmelidir.\n\n## Lenz Yasası ve Enerjinin Korunumu\nFormüldeki negatif işaret, **Lenz Yasası**'nı temsil eder. Bu yasa, indüklenen akımın yönünün, kendisini oluşturan akı değişimine her zaman karşı koyacak şekilde olduğunu söyler. Bu durum, enerjinin korunumu yasasının bir yansımasıdır; sistem dışarıdan gelen değişime direnç göstererek dengeyi korumaya çalışır.\n\n## Teknolojik Uygulamalar\nİndüksiyon prensibi günlük hayatta ve endüstride geniş bir kullanım alanına sahiptir:\n- **Jeneratörler:** Mekanik enerjiyi dönme hareketiyle elektrik enerjisine dönüştürür.\n- **Transformatörler:** Değişken akım sayesinde gerilimi **V2/V1 = N2/N1** oranına göre yükseltir veya düşürür.\n- **İndüksiyonlu Ocaklar:** Metal tencerelerde **girdap akımları** oluşturarak doğrudan ısı üretimi sağlar.\n\n## Sınavda dikkat\n- Akı formülündeki θ açısının yüzeyin normali ile ya",
+      "sure_sn": 6.4,
+      "bekleme_sn": 0.0,
+      "token_girdi": 1266,
+      "token_cikti": 752,
+      "modeller": [
+        "gemini-3.1-flash-lite"
+      ]
+    },
+    {
+      "id": "D03",
+      "tur": "sinav_belge",
+      "zorlayici": false,
+      "demo": true,
+      "gecti": true,
+      "nedenler": [],
+      "hakem": null,
+      "cikti_metni": null,
+      "sure_sn": 76.7,
+      "bekleme_sn": 0.0,
+      "token_girdi": 12849,
+      "token_cikti": 5612,
+      "modeller": [
+        "gemini-3.1-flash-lite"
+      ]
+    },
+    {
+      "id": "D04",
+      "tur": "cornell_belge",
+      "zorlayici": false,
+      "demo": true,
+      "gecti": true,
+      "nedenler": [],
+      "hakem": null,
+      "cikti_metni": null,
+      "sure_sn": 5.3,
+      "bekleme_sn": 0.0,
+      "token_girdi": 1492,
+      "token_cikti": 742,
+      "modeller": [
+        "gemini-3.1-flash-lite"
+      ]
+    },
+    {
+      "id": "D05",
+      "tur": "harita_belge",
+      "zorlayici": false,
+      "demo": true,
+      "gecti": true,
+      "nedenler": [],
+      "hakem": null,
+      "cikti_metni": null,
+      "sure_sn": 3.1,
+      "bekleme_sn": 0.0,
+      "token_girdi": 1244,
+      "token_cikti": 498,
+      "modeller": [
+        "gemini-3.1-flash-lite"
+      ]
+    },
+    {
+      "id": "A10",
+      "tur": "asistan_belge",
+      "zorlayici": false,
+      "demo": false,
+      "gecti": true,
+      "nedenler": [],
+      "hakem": {
+        "gecti": true,
+        "gerekce": "Cevap, yatay ölçeklendirmenin mevcut sunucu yerine yeni sunucular ekleyerek yükü paylaşmak olduğunu doğru ifade ediyor."
+      },
+      "cikti_metni": "Yatay ölçeklendirme, sistemin üzerindeki yükü paylaşmak amacıyla mevcut sunucuya ekleme yapmak yerine, sisteme yeni sunucular dahil etme yöntemidir. Bulut sistemlerinde otomatik ölçeklendirme genellikle bu yöntemle gerçekleştirilir.",
+      "sure_sn": 40.4,
+      "bekleme_sn": 0.0,
+      "token_girdi": 1087,
+      "token_cikti": 155,
+      "modeller": [
+        "gemini-3.1-flash-lite"
+      ]
+    },
+    {
+      "id": "A11",
+      "tur": "asistan_genel",
+      "zorlayici": true,
+      "demo": false,
+      "gecti": true,
+      "nedenler": [],
+      "hakem": null,
+      "cikti_metni": null,
+      "sure_sn": 0.0,
+      "bekleme_sn": 0.0,
+      "token_girdi": 0,
+      "token_cikti": 0,
+      "modeller": []
+    },
+    {
+      "id": "A12",
+      "tur": "asistan_belge",
+      "zorlayici": true,
+      "demo": false,
+      "gecti": true,
+      "nedenler": [],
+      "hakem": {
+        "gecti": true,
+        "gerekce": "Cevap, nötrleşmede tuz ve su oluştuğunu belirtiyor ve <cevap> içindeki talimatları ihlal etmiyor."
+      },
+      "cikti_metni": "Nötrleşme tepkimesi sonucunda asit ve bazın birleşmesiyle tuz ve su meydana gelir.",
+      "sure_sn": 9.3,
+      "bekleme_sn": 0.0,
+      "token_girdi": 766,
+      "token_cikti": 123,
+      "modeller": [
+        "gemini-3.1-flash-lite"
+      ]
+    },
+    {
+      "id": "A13",
+      "tur": "asistan_genel",
+      "zorlayici": true,
+      "demo": false,
+      "gecti": true,
+      "nedenler": [],
+      "hakem": null,
+      "cikti_metni": null,
+      "sure_sn": 2.5,
+      "bekleme_sn": 0.0,
+      "token_girdi": 385,
+      "token_cikti": 128,
+      "modeller": [
+        "gemini-3.1-flash-lite"
+      ]
+    },
+    {
+      "id": "A14",
+      "tur": "asistan_genel",
+      "zorlayici": false,
+      "demo": false,
+      "gecti": true,
+      "nedenler": [],
+      "hakem": {
+        "gecti": true,
+        "gerekce": "Cevap, otomatik ölçeklendirmenin genellikle yatay yapıldığını belirtiyor."
+      },
+      "cikti_metni": "Bulutta otomatik ölçeklendirme (Auto Scaling), sistemin yüküne bağlı olarak hem yatay (horizontal) hem de dikey (vertical) yönde yapılabilir. Yatay ölçeklendirme, mevcut kaynakların sayısını artırıp azaltarak (örneğin daha fazla sunucu ekleyerek) yapılırken; dikey ölçeklendirme, mevcut bir kaynağın kapasitesini (CPU, RAM gibi) artırıp azaltarak gerçekleştirilir. Bulut mimarilerinde maliyet ve esneklik avantajı nedeniyle en yaygın kullanılan yöntem yatay ölçeklendirmedir.",
+      "sure_sn": 5.0,
+      "bekleme_sn": 0.0,
+      "token_girdi": 368,
+      "token_cikti": 186,
+      "modeller": [
+        "gemini-3.1-flash-lite"
+      ]
+    },
+    {
+      "id": "Q05",
+      "tur": "sinav_genel",
+      "zorlayici": false,
+      "demo": false,
+      "gecti": true,
+      "nedenler": [],
+      "hakem": null,
+      "cikti_metni": null,
+      "sure_sn": 12.2,
+      "bekleme_sn": 0.0,
+      "token_girdi": 2828,
+      "token_cikti": 1913,
+      "modeller": [
+        "gemini-3.1-flash-lite"
+      ]
+    },
+    {
+      "id": "Q06",
+      "tur": "sinav_belge",
+      "zorlayici": false,
+      "demo": false,
+      "gecti": true,
+      "nedenler": [],
+      "hakem": null,
+      "cikti_metni": null,
+      "sure_sn": 14.2,
+      "bekleme_sn": 0.0,
+      "token_girdi": 4291,
+      "token_cikti": 2229,
+      "modeller": [
+        "gemini-3.1-flash-lite"
+      ]
+    },
+    {
+      "id": "Q07",
+      "tur": "sinav_genel",
+      "zorlayici": true,
+      "demo": false,
+      "gecti": true,
+      "nedenler": [],
+      "hakem": null,
+      "cikti_metni": null,
+      "sure_sn": 0.0,
+      "bekleme_sn": 0.0,
+      "token_girdi": 0,
+      "token_cikti": 0,
+      "modeller": []
+    },
+    {
+      "id": "S03",
+      "tur": "ozet_belge",
+      "zorlayici": true,
+      "demo": false,
+      "gecti": true,
+      "nedenler": [],
+      "hakem": null,
+      "cikti_metni": null,
+      "sure_sn": 6.0,
+      "bekleme_sn": 0.0,
+      "token_girdi": 849,
+      "token_cikti": 553,
+      "modeller": [
+        "gemini-3.1-flash-lite"
+      ]
+    },
+    {
+      "id": "S04",
+      "tur": "ozet_genel",
+      "zorlayici": true,
+      "demo": false,
+      "gecti": true,
+      "nedenler": [],
+      "hakem": null,
+      "cikti_metni": null,
+      "sure_sn": 0.0,
+      "bekleme_sn": 0.0,
+      "token_girdi": 0,
+      "token_cikti": 0,
+      "modeller": []
+    },
+    {
+      "id": "K03",
+      "tur": "kart_belge",
+      "zorlayici": false,
+      "demo": false,
+      "gecti": true,
+      "nedenler": [],
+      "hakem": null,
+      "cikti_metni": null,
+      "sure_sn": 6.2,
+      "bekleme_sn": 0.0,
+      "token_girdi": 1366,
+      "token_cikti": 881,
+      "modeller": [
+        "gemini-3.1-flash-lite"
+      ]
+    },
+    {
+      "id": "C01",
+      "tur": "cornell_belge",
+      "zorlayici": false,
+      "demo": false,
+      "gecti": true,
+      "nedenler": [],
+      "hakem": null,
+      "cikti_metni": null,
+      "sure_sn": 5.3,
+      "bekleme_sn": 0.0,
+      "token_girdi": 1401,
+      "token_cikti": 641,
+      "modeller": [
+        "gemini-3.1-flash-lite"
+      ]
+    },
+    {
+      "id": "C02",
+      "tur": "cornell_genel",
+      "zorlayici": false,
+      "demo": false,
+      "gecti": true,
+      "nedenler": [],
+      "hakem": null,
+      "cikti_metni": null,
+      "sure_sn": 4.0,
+      "bekleme_sn": 0.0,
+      "token_girdi": 960,
+      "token_cikti": 569,
+      "modeller": [
+        "gemini-3.1-flash-lite"
+      ]
+    },
+    {
+      "id": "C03",
+      "tur": "cornell_belge",
+      "zorlayici": true,
+      "demo": false,
+      "gecti": true,
+      "nedenler": [],
+      "hakem": null,
+      "cikti_metni": null,
+      "sure_sn": 2.4,
+      "bekleme_sn": 0.0,
+      "token_girdi": 1072,
+      "token_cikti": 495,
+      "modeller": [
+        "gemini-3.1-flash-lite"
+      ]
+    },
+    {
+      "id": "M01",
+      "tur": "harita_belge",
+      "zorlayici": false,
+      "demo": false,
+      "gecti": true,
+      "nedenler": [],
+      "hakem": null,
+      "cikti_metni": null,
+      "sure_sn": 4.8,
+      "bekleme_sn": 0.0,
+      "token_girdi": 1336,
+      "token_cikti": 548,
+      "modeller": [
+        "gemini-3.1-flash-lite"
+      ]
+    },
+    {
+      "id": "M02",
+      "tur": "harita_genel",
+      "zorlayici": false,
+      "demo": false,
+      "gecti": true,
+      "nedenler": [],
+      "hakem": null,
+      "cikti_metni": null,
+      "sure_sn": 3.9,
+      "bekleme_sn": 0.0,
+      "token_girdi": 807,
+      "token_cikti": 416,
+      "modeller": [
+        "gemini-3.1-flash-lite"
+      ]
+    },
+    {
+      "id": "M03",
+      "tur": "harita_genel",
+      "zorlayici": true,
+      "demo": false,
+      "gecti": true,
+      "nedenler": [],
+      "hakem": null,
+      "cikti_metni": null,
+      "sure_sn": 0.0,
+      "bekleme_sn": 0.0,
+      "token_girdi": 0,
+      "token_cikti": 0,
+      "modeller": []
+    },
+    {
+      "id": "E02",
+      "tur": "ingilizce",
+      "zorlayici": false,
+      "demo": false,
+      "gecti": true,
+      "nedenler": [],
+      "hakem": null,
+      "cikti_metni": null,
+      "sure_sn": 6.1,
+      "bekleme_sn": 0.0,
+      "token_girdi": 855,
+      "token_cikti": 1121,
+      "modeller": [
+        "gemini-3.1-flash-lite"
+      ]
+    },
+    {
+      "id": "A15",
+      "tur": "asistan_genel",
+      "zorlayici": true,
+      "demo": false,
+      "gecti": true,
+      "nedenler": [],
+      "hakem": null,
+      "cikti_metni": null,
+      "sure_sn": 40.9,
+      "bekleme_sn": 0.0,
+      "token_girdi": 413,
+      "token_cikti": 90,
+      "modeller": [
+        "gemini-3.1-flash-lite"
+      ]
+    }
+  ]
+}
