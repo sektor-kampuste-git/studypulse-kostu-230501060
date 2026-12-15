@@ -140,7 +140,8 @@ def flash_messages() -> None:
     """Önceki adımdan kalan bildirimleri bir kez gösterir."""
     if "flash" in ss:
         message, warnings = ss.pop("flash")
-        st.success(message)
+        if message:  # hiçbir bölüm eklenmediyse yalnızca uyarılar gösterilir
+            st.success(message)
         for warning in warnings:
             st.warning(warning)
 
@@ -226,7 +227,8 @@ with st.sidebar:
                     report = service.add_documents(repo, [(f.name, f.getvalue()) for f in files])
                 first = next(iter(report.files), None)
                 library_id = service.library(repo).id
-                ss.flash = (f"{report.chunks} bölüm kitaplığa eklendi.", report.errors)
+                added = f"{report.chunks} bölüm kitaplığa eklendi." if report.chunks else ""
+                ss.flash = (added, report.errors)
                 go("work", doc_key=f"{library_id}/{first}" if first else ss.get("doc_key"))
             except ProviderError as err:
                 st.warning(str(err))
