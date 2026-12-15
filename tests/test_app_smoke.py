@@ -66,7 +66,9 @@ def _fake_complete(self, messages, *, json_mode=False):
     from studypulse.llm import LLMResponse
 
     system = messages[0]["content"]
-    if "denetleyen" in system:
+    if "asistansın" in system:
+        body = {"answer": "Fotosentez ışıkla besin üretimidir.", "confident": True}
+    elif "denetleyen" in system:
         body = {"checks": [{"index": i, "ok": True} for i in range(10)]}
     elif "bilgi kartı" in system:
         body = {"topic": "Fotosentez", "cards": [{"front": f"Kavram {i}", "back": "Kısa tanım metni."} for i in range(4)]}
@@ -94,3 +96,17 @@ def test_quiz_and_cards_open_in_window_without_errors(app, monkeypatch, tmp_path
     assert not app.exception and "Kartları aç" in {b.label for b in app.button}
     next(b for b in app.button if b.label == "Düzenle / sil").click().run()
     assert not app.exception
+
+
+def test_assistant_answers_from_chat_input(app, monkeypatch, tmp_path):
+    """Asistan sohbet kutusundan soru alır (form içindeki text_input'ta yapıştırma çalışmıyordu)."""
+    from studypulse.llm.openai_compat import OpenAICompatibleClient
+
+    monkeypatch.setattr(OpenAICompatibleClient, "complete", _fake_complete)
+    monkeypatch.setenv("TRACE_DIR", str(tmp_path))
+    next(b for b in app.button if b.label == "Girişsiz dene").click().run()
+    next(b for b in app.sidebar.button if b.label == "Asistan").click().run()
+    app.chat_input[0].set_value("Fotosentez nedir?").run()
+    assert not app.exception
+    text = " ".join(m.value for m in app.markdown)
+    assert "Fotosentez nedir?" in text and "ışıkla besin" in text

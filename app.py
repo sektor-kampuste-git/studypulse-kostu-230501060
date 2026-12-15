@@ -558,19 +558,22 @@ def page_assistant() -> None:
         service.use_general()
     history = ss.setdefault("chat_history", [])
     render_chat(history)
-    with st.form("ask_form", clear_on_submit=True):
-        question = st.text_input("Soru", max_chars=500, label_visibility="collapsed", placeholder="Bir şey sor…")
-        if st.form_submit_button("Sor", type="primary") and question.strip():
-            try:
-                with st.spinner("Düşünüyor..."), ss.tracer.trace("asistan", question):
-                    reply = service.assistant(question)
-                note = "" if reply.confident else " (Bu cevaptan emin değilim; kontrol et.)"
-                history.append({"q": question, "a": reply.answer + note, "explanation": reply.explanation,
-                                "sources": reply.sources, "general": reply.general,
-                                "meta": ss.tracer.last.summary()})
-                st.rerun()
-            except MODEL_ERRORS as err:
-                st.warning(str(err) or "Cevap üretilemedi, tekrar dene.")
+    # st.chat_input: form içindeki text_input'a yapıştırma (Ctrl+V) çalışmıyordu (15 Ara, red team M4);
+    # sohbet kutusu yapıştırmayı destekler, boş gönderimi kendisi engeller, 500 karakteri aşanı kırpar.
+    question = st.chat_input("Bir şey sor…", max_chars=500, key="ask_input")
+    if question is not None and not question.strip():
+        st.info("Önce bir soru yaz.")
+    elif question:
+        try:
+            with st.spinner("Düşünüyor..."), ss.tracer.trace("asistan", question):
+                reply = service.assistant(question)
+            note = "" if reply.confident else " (Bu cevaptan emin değilim; kontrol et.)"
+            history.append({"q": question, "a": reply.answer + note, "explanation": reply.explanation,
+                            "sources": reply.sources, "general": reply.general,
+                            "meta": ss.tracer.last.summary()})
+            st.rerun()
+        except MODEL_ERRORS as err:
+            st.warning(str(err) or "Cevap üretilemedi, tekrar dene.")
     if history and st.button("Sohbeti temizle"):
         ss.chat_history = []
         st.rerun()
