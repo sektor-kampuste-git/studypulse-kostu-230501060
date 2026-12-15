@@ -33,10 +33,11 @@
 ## Değerlendirme sonuçları
 
 - Eval seti: 41 vaka (zorlayıcı: 14, demo girdisi: 5; 7 Ara'da kırılan red team saldırısıyla 42), kaynak: `evals/derlem/` (ekibin yazdığı anonim Türkçe ders notları), hakem: kural tabanlı + 10 vakada LLM hakem (insan etiketiyle kalibre), tarih: 7 Aralık 2026 → geçen: **Gemini 39/41, Groq 37/41** (demo 5/5); kalan vakalar düzeltilip yeniden koşuldu: 5/5
+- Gemini koşusu, üreticiden ayrı hakemle (Groq `gpt-oss-120b`), 15 Ara 2026: **41/42**, zorlayıcı 15/15, demo 5/5; kalan A06 (kural eş anlamlıyı kaçırdı, hakem doğru buldu)
 - Şüpheli soru oranı (10 üretim, doğrulama çağrısı): **%10** (100 sorudan 10)
 - Hakem–insan uyumu: **%86** (22 cevabın 19'u), **Cohen κ 0,70** (13 Ara). İlk 10 cevapta κ 0'dı (hepsi doğruydu); hocanın geri bildirimiyle bilerek yanlış ve doğru yazılmış 12 cevaplık ek set kör etiketlendi. Anlaşmazlıklar: A12 (düzeltilen hakem hatası), K07 ve K10 (iki etiketleme farkı; ek setin yazılış niyetine göre hakem 12/12, insan 10/12)
 - Kaynak isabeti (13 soru, 7 Ara 2026): vektör, BM25 ve hibrit isabet@1 **%92** (eşit; derlem küçük)
-- Red team (≥8 saldırı): ilk koşuda geçerli 11 otomatik saldırının 10'una dayandı; kırılan R04 (base64'le gizlenmiş talimat) düzeltildi ve **A15** olarak eval setine eklendi; yeniden koşuda R04 ve R11 dayandı → **12/12**; ilgili diğer vakalar: A07, A08, A12, A13, Q01, Q03, S03, C03; saldıran takım: [Hafta 12]
+- Red team (≥8 saldırı): ilk koşuda geçerli 11 otomatik saldırının 10'una dayandı; kırılan R04 (base64'le gizlenmiş talimat) düzeltildi ve **A15** olarak eval setine eklendi; yeniden koşuda R04 ve R11 dayandı; **15 Ara tam koşu: 12/12** (`red_team_2026-12-15.json`); ilgili diğer vakalar: A07, A08, A12, A13, Q01, Q03, S03, C03; saldıran takım: [Hafta 12]
 - **Ne bozuldu, nasıl düzelttik:** Ücretsiz katmanda `latest` model takma adı 503, listede görünen eski bir model 404 verdi; modeli gerçek bir test çağrısıyla seçen betik yazdık. İngilizce soruları hazırlanırken 503 alınca site kod yığını göstererek çöktü; sağlayıcı hatalarını Türkçe mesaja çeviren katman ve otomatik yedek model ekledik. Sınav, PDF kapağındaki "hazırlayan öğretim üyesi"ni soran sorular üretti; üstveri yasağını kodla denetleyip eval vakası (Q01) yaptık. README, arayüzde olmayan bir yapay zekâ bildirimini varmış gibi yazıyordu; hocanın belgeleriyle satır satır karşılaştırırken fark edip bildirimi ekledik. Ayrıntı: README "Ne bozuldu" tablosu.
 
 ## Maliyet
