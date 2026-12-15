@@ -66,12 +66,12 @@ def _fake_complete(self, messages, *, json_mode=False):
     from studypulse.llm import LLMResponse
 
     system = messages[0]["content"]
-    if "asistansın" in system:
-        body = {"answer": "Fotosentez ışıkla besin üretimidir.", "confident": True}
-    elif "denetleyen" in system:
+    if "denetleyen" in system:
         body = {"checks": [{"index": i, "ok": True} for i in range(10)]}
     elif "bilgi kartı" in system:
         body = {"topic": "Fotosentez", "cards": [{"front": f"Kavram {i}", "back": "Kısa tanım metni."} for i in range(4)]}
+    elif "ders konularını anlatan bir asistansın" in system:
+        body = {"answer": "Fotosentez ışıkla besin üretimidir.", "confident": True}
     else:
         body = {"topic": "Fotosentez", "questions": [
             {"question": f"Örnek soru numarası {i}?", "options": ["Bir", "İki", "Üç", "Dört"],
