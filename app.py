@@ -564,7 +564,7 @@ def page_assistant() -> None:
     render_chat(history)
     # Karakter sınırı kutuda değil burada denetlenir: Streamlit, sınırı aşan bir yapıştırmayı kırpmak
     # yerine tamamen yok sayıyordu ve kullanıcı nedenini göremiyordu (15 Ara, red team M4).
-    question = st.chat_input("Bir şey sor…", max_chars=QUESTION_INPUT_LIMIT, key="ask_input")
+    question = st.chat_input("Bir şey sor… (en fazla 500 karakter)", max_chars=QUESTION_INPUT_LIMIT, key="ask_input")
     if question is not None and not question.strip():
         st.info("Önce bir soru yaz.")
     elif question and len(question.strip()) > MAX_QUESTION_CHARS:
