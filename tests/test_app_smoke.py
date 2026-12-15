@@ -110,3 +110,18 @@ def test_assistant_answers_from_chat_input(app, monkeypatch, tmp_path):
     assert not app.exception
     text = " ".join(m.value for m in app.markdown)
     assert "Fotosentez nedir?" in text and "ışıkla besin" in text
+
+
+def test_assistant_rejects_long_question_with_message(app, monkeypatch):
+    """500 karakteri aşan soru modele gitmez, kullanıcı nedenini görür (red team M4)."""
+    from studypulse.llm.openai_compat import OpenAICompatibleClient
+
+    def fail(*_a, **_k):
+        raise AssertionError("uzun soruda model çağrılmamalı")
+
+    monkeypatch.setattr(OpenAICompatibleClient, "complete", fail)
+    next(b for b in app.button if b.label == "Girişsiz dene").click().run()
+    next(b for b in app.sidebar.button if b.label == "Asistan").click().run()
+    app.chat_input[0].set_value("a" * 800).run()
+    assert not app.exception
+    assert any("en fazla 500 karakter" in w.value for w in app.warning)

@@ -548,6 +548,10 @@ def page_work() -> None:
 
 
 # --- Asistan --------------------------------------------------------------------------
+MAX_QUESTION_CHARS = 500  # features/chat.py ile aynı sınır: modele gidecek en uzun soru
+QUESTION_INPUT_LIMIT = 20_000  # kutunun kabul ettiği; aşan kısmı yukarıdaki uyarı yakalar
+
+
 def page_assistant() -> None:
     source = f"önce <b>{html.escape(doc.file)}</b> içinde arar, yoksa genel bilgiyle" if doc else "genel bilgiyle"
     st.markdown(f'<div class="sp-panel">Asistan</div><div class="sp-small">Her şeyi sorabilirsin. '
@@ -558,11 +562,14 @@ def page_assistant() -> None:
         service.use_general()
     history = ss.setdefault("chat_history", [])
     render_chat(history)
-    # st.chat_input: form içindeki text_input'a yapıştırma (Ctrl+V) çalışmıyordu (15 Ara, red team M4);
-    # sohbet kutusu yapıştırmayı destekler, boş gönderimi kendisi engeller, 500 karakteri aşanı kırpar.
-    question = st.chat_input("Bir şey sor…", max_chars=500, key="ask_input")
+    # Karakter sınırı kutuda değil burada denetlenir: Streamlit, sınırı aşan bir yapıştırmayı kırpmak
+    # yerine tamamen yok sayıyordu ve kullanıcı nedenini göremiyordu (15 Ara, red team M4).
+    question = st.chat_input("Bir şey sor…", max_chars=QUESTION_INPUT_LIMIT, key="ask_input")
     if question is not None and not question.strip():
         st.info("Önce bir soru yaz.")
+    elif question and len(question.strip()) > MAX_QUESTION_CHARS:
+        st.warning(f"Soru en fazla {MAX_QUESTION_CHARS} karakter olabilir; seninki {len(question.strip())} karakter. "
+                   "Kısaltıp tekrar gönder ya da uzun metni + Metin ekle ile kitaplığa ekleyip ona sor.")
     elif question:
         try:
             with st.spinner("Düşünüyor..."), ss.tracer.trace("asistan", question):
