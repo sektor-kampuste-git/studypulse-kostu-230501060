@@ -23,11 +23,11 @@
 | Beceri | Kullanıldı mı | Kanıt (dosya yolu) | Sayı |
 |---|---|---|---|
 | Tipli ve doğrulanmış çıktılar (H3) | Evet | `src/studypulse/schemas.py`, `llm/structured.py`, `features/grounding.py`, `features/quiz.py`, `features/verify.py` | 10 özel Pydantic doğrulayıcı + kodla ek denetimler (atıf, belgeye dayanma ≥%60, soru sayısı, üstveri, doğrulayıcı kapsamı); en fazla 3 deneme |
-| Sağlayıcıdan bağımsız istemci + maliyet ölçümü (H4) | Evet | `llm/openai_compat.py`, `llm/fallback.py`, `tracing.py`, `.env.example`, `scripts/maliyet_hesapla.py` | 2 sağlayıcı (Groq ana + Gemini yedek, aynı kod; ölçüm README "İki sağlayıcı"); istek başına $0,0004–0,0023; her işlemin maliyeti ekranda ve izde |
+| Sağlayıcıdan bağımsız istemci + maliyet ölçümü (H4) | Evet | `llm/openai_compat.py`, `llm/fallback.py`, `tracing.py`, `.env.example`, `scripts/maliyet_hesapla.py` | 2 sağlayıcı (Groq ana + Gemini yedek, aynı kod; ölçüm README "İki sağlayıcı"); istek başına $0,0002–0,0022 (ölçülen tokenlarla); her işlemin maliyeti ekranda ve izde |
 | RAG + hibrit arama + değerlendirme (H5) | Evet | `src/studypulse/rag/` (`keyword.py`: BM25 + RRF), `supabase/migrations/20261203b_sources.sql` (`match_chunks`), `evals/getirme_isabeti.py` | 13 soruda vektör, BM25 ve hibrit isabet@1 %92 (7 Ara); atıf doğrulaması %100 kodla |
-| Spec + AGENTS.md ile ajan destekli geliştirme (H6) | Evet | [`SPEC.md`](SPEC.md) (17 kabul kriteri → test), [`AGENTS.md`](AGENTS.md), commit geçmişi | 110+ ağsız test; SPEC proje ortasında yazıldı (README'de belirtildi) |
+| Spec + AGENTS.md ile ajan destekli geliştirme (H6) | Evet | [`SPEC.md`](SPEC.md) (17 kabul kriteri → test), [`AGENTS.md`](AGENTS.md), commit geçmişi | 126 ağsız test; SPEC proje ortasında yazıldı (README'de belirtildi) |
 | Araç çağıran ajan + bütçe / MCP (H7) | Hayır (ders şartı "RAG veya araçlar"; RAG seçildi) | – | – |
-| Eval seti + CI + red team + tracing (H8) | Evet | `evals/evaller.json`, `evals/run_evals.py`, `evals/hakem.py`, `evals/kalibrasyon.py`, `evals/red_team.py`, `.github/workflows/`, `src/studypulse/tracing.py`, `scripts/iz_goster.py` | 42 vaka (15 zorlayıcı), 12 saldırı; Gemini 39/41, Groq 37/41 |
+| Eval seti + CI + red team + tracing (H8) | Evet | `evals/evaller.json`, `evals/run_evals.py`, `evals/hakem.py`, `evals/kalibrasyon.py`, `evals/red_team.py`, `.github/workflows/`, `src/studypulse/tracing.py`, `scripts/iz_goster.py` | 42 vaka (15 zorlayıcı); Gemini 41/42 (15 Ara, ayrı hakemle), Groq 37/41; red team 12/12 + elle 4/4; hakem–insan κ 0,70 |
 | ROI + risk sınıfı + KVKK + insan onayı (H9) | Evet | `scripts/roi_hesapla.py`, `docs/roi_senaryo.json`, README "Güvenlik ve yönetişim", `docs/model_karti.md`, `docs/kullanim_senaryosu.md` §5, §7 | Geri ödeme < 1 ay (varsayımlarla; tasarruf öğrenci saatidir) |
 
 ## Değerlendirme sonuçları
@@ -48,12 +48,12 @@
 
 - EU AI Act risk sınıfı: Sınırlı risk (Madde 50 şeffaflık). Öğrencinin kendi öğrenme yardımcısı; kurumun öğrenciyi değerlendirdiği sistem değil, bu yüzden Ek III eğitim yüksek risk kapsamı dışında. Omnibus sonrası: Madde 50 2 Ağustos 2026'dan, 50(2) işaretleme 2 Aralık 2026'dan, Ek III 2 Aralık 2027'den itibaren.
 - İnsan onayı noktası: Sistem hiçbir kararı uygulamaz; öğrenci her öğenin kaynak sayfasını doğrular; şüpheli soru gerekçesiyle gösterilir ve rapora katılmaz; belge silme onay ister; notlandırma yok.
-- Kişisel veri: Hesapta yalnızca e-posta; PDF saklanmaz; veriler AB'de; yükleme ekranında uyarı; asistan çıktısında ve izlerde maskeleme; 18 yaş onayı; model sağlayıcısına (Gemini) yurt dışı aktarım kullanıcıya bildirilir.
+- Kişisel veri: Hesapta yalnızca e-posta; PDF saklanmaz; veriler AB'de; yükleme ekranında uyarı; asistan çıktısında ve izlerde maskeleme; 18 yaş onayı; model sağlayıcılarına (Groq ve Gemini, ABD) yurt dışı aktarım giriş ve yükleme ekranında kullanıcıya bildirilir.
 - Injection önlemleri: `<notlar>` ile veri/talimat ayrımı, kodla atıf doğrulaması, şema, kişisel veri çıktı filtresi, `html.escape`, girdi sınırları, RLS; 12 saldırılık red team seti.
 
 ## AI kullanımı (ders kuralı)
 
-- Araçlar: Claude (geliştirme ajanı); uygulama içinde Groq `gpt-oss-120b` (ana) ve Gemini (yedek, gömme, eval hakemi)
+- Araçlar: Claude (geliştirme ajanı); uygulama içinde Groq `gpt-oss-120b` (ana) ve Gemini (yedek, kart, Cornell, gömme); eval hakemi her zaman üreticinin diğer sağlayıcısı
 - Ajanın yazdığı: kod, testler, doküman taslakları. Commit'lerde Claude ortak yazar olarak görünür.
 - Aybüke'nin elle yaptığı: ürün ve tasarım kararları; Supabase kurulumu ve SQL dosyaları; API anahtarları ve `.env`; bağlantı testleri; bütün ölçümlerin (iki sağlayıcıyla eval, red team, şüpheli soru, getirme) kendi makinesinde koşulması; hakem kalibrasyonu için insan etiketleri; Streamlit Cloud deploy'u ve repo ayarları; her özelliğin elle denenmesi.
 - Hataları kim buldu: README "Ne bozuldu" tablosundaki 19 hatanın 12'sini Aybüke uygulamayı denerken kendisi fark etti, 2'si onun koştuğu ölçümlerde, 3'ü hocanın geri bildiriminde çıktı; "Fark eden" sütunu her satırı ayrı gösterir.
