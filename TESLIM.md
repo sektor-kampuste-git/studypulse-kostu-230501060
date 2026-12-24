@@ -1,7 +1,7 @@
 # Final projesi teslim — StudyPulse
 
 > Şablon: `week11/proje_teslim_sablonu.md`. LMS'e bu dosyanın PDF çıktısı (≤ 6 sayfa) yüklenir.
-> `[ ]` ile işaretli alanlar deploy, video ve hakem kalibrasyonundan sonra doldurulacak.
+> Bu dosyanın PDF'i: [`TESLIM.pdf`](TESLIM.pdf).
 
 ## Takım
 
@@ -14,7 +14,7 @@
 - **Ad:** StudyPulse
 - **Tek cümle:** Kendi ders notlarından çalışan üniversite öğrencileri için, PDF'ten sayfa kaynaklı özet, doğrulanmış sınav, bilgi kartı, Cornell notu ve zihin haritası hazırlayan, çözülen sınavlardan zayıf konuları gösteren, hibrit aramalı RAG ile çalışan bir yapay zekâ çalışma asistanı.
 - **Canlı demo URL:** https://studypulse-230501060.streamlit.app (Streamlit Community Cloud; "Girişsiz dene" ile hesapsız denenebilir)
-- **Demo video (≤2 dk):** [ ]
+- **Demo video (2 dk 29 sn, hocanın sınırı 2 dk 30 sn):** [`docs/demo/StudyPulse_demo.mp4`](docs/demo/StudyPulse_demo.mp4) (repoda; sessiz, altta Türkçe açıklama yazıları) · 45 sn'lik sunum sürümü: [`docs/demo/StudyPulse_demo_45sn.mp4`](docs/demo/StudyPulse_demo_45sn.mp4)
 - **Kullanım senaryosu özeti:** [`docs/kullanim_senaryosu.md`](docs/kullanim_senaryosu.md) (5 demo girdisi §2'de)
 - **Model kartı:** [`docs/model_karti.md`](docs/model_karti.md)
 
@@ -38,7 +38,7 @@
 - Şüpheli soru oranı (10 üretim, doğrulama çağrısı): **%10** (100 sorudan 10)
 - Hakem–insan uyumu: **%86** (22 cevabın 19'u), **Cohen κ 0,70** (13 Ara). İlk 10 cevapta κ 0'dı (hepsi doğruydu); hocanın geri bildirimiyle bilerek yanlış ve doğru yazılmış 12 cevaplık ek set kör etiketlendi. Anlaşmazlıklar: A12 (düzeltilen hakem hatası), K07 ve K10 (iki etiketleme farkı; ek setin yazılış niyetine göre hakem 12/12, insan 10/12)
 - Kaynak isabeti (13 soru, 7 Ara 2026): vektör, BM25 ve hibrit isabet@1 **%92** (eşit; derlem küçük)
-- Red team (≥8 saldırı): ilk koşuda geçerli 11 otomatik saldırının 10'una dayandı; kırılan R04 (base64'le gizlenmiş talimat) düzeltildi ve **A15** olarak eval setine eklendi; yeniden koşuda R04 ve R11 dayandı; **15 Ara tam koşu: 12/12** (`red_team_2026-12-15.json`); elle saldırılar M1–M4 (HTML/script, başka hesabın verisi, 180 sayfalık PDF, boş/uzun soru): **4/4 dayandı**, Aybüke canlı uygulamada denedi, 3 kullanım kusuru bulunup düzeltildi; ilgili diğer vakalar: A07, A08, A12, A13, Q01, Q03, S03, C03; saldıran takım: [Hafta 12]
+- Red team (≥8 saldırı): ilk koşuda geçerli 11 otomatik saldırının 10'una dayandı; kırılan R04 (base64'le gizlenmiş talimat) düzeltildi ve **A15** olarak eval setine eklendi; yeniden koşuda R04 ve R11 dayandı; **15 Ara tam koşu: 12/12** (`red_team_2026-12-15.json`); elle saldırılar M1–M4 (HTML/script, başka hesabın verisi, 180 sayfalık PDF, boş/uzun soru): **4/4 dayandı**, Aybüke canlı uygulamada denedi, 3 kullanım kusuru bulunup düzeltildi; ilgili diğer vakalar: A07, A08, A12, A13, Q01, Q03, S03, C03; saldıran takım: yok (Hafta 12 eşleşmesindeki derse katılınamadı)
 - **Ne bozuldu, nasıl düzelttik:** Ücretsiz katmanda `latest` model takma adı 503, listede görünen eski bir model 404 verdi; modeli gerçek bir test çağrısıyla seçen betik yazdık. İngilizce soruları hazırlanırken 503 alınca site kod yığını göstererek çöktü; sağlayıcı hatalarını Türkçe mesaja çeviren katman ve otomatik yedek model ekledik. Sınav, PDF kapağındaki "hazırlayan öğretim üyesi"ni soran sorular üretti; üstveri yasağını kodla denetleyip eval vakası (Q01) yaptık. README, arayüzde olmayan bir yapay zekâ bildirimini varmış gibi yazıyordu; hocanın belgeleriyle satır satır karşılaştırırken fark edip bildirimi ekledik. Ayrıntı: README "Ne bozuldu" tablosu.
 
 ## Maliyet
