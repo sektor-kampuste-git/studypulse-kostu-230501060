@@ -883,7 +883,11 @@ with right:
     materials_panel()
     right_panel()
 with main:
-    flash_messages()
+    # Bildirimler her çalışmada var olan tek bir kabın içinde: bildirim olan bir çalışmadan sonra
+    # (ör. PDF yüklendi) gelen uzun işlemde, sayfa öğeleri bir sıra kayıyor ve eski panel ikinci kez
+    # görünüyordu (24 Ara, özet hazırlanırken çift "Konu" paneli).
+    with st.container():
+        flash_messages()
     page = {"work": page_work, "assistant": page_assistant, "english": page_english,
             "report": page_report}.get(
         ss.get("page", "work"), page_work
