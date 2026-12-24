@@ -7,7 +7,7 @@ Kendi ders notlarından çalışan üniversite öğrencileri için, PDF'ten **sa
 | Özellik | Ne yapar | Belge seçiliyken | Belgesiz |
 |---|---|---|---|
 | Kitaplığım | PDF/TXT yükle ya da metin yapıştır; ders adı gerekmez, kalıcı saklanır | – | – |
-| Özet hazırla | Gemini belgeyi okuyup kendi bilgisiyle harmanlar; tek, akıcı metin (alt başlıklar, maddeler, "Sınavda dikkat"); en altta kaynak sayfalar; PDF indir | ✅ | – |
+| Özet hazırla | Model belgeyi okuyup kendi bilgisiyle harmanlar; tek, akıcı metin (alt başlıklar, maddeler, "Sınavda dikkat"); en altta kaynak sayfalar; PDF indir | ✅ | – |
 | Sınav hazırla | 10 soru, soru soru ilerler, açıklamalı sonuç. Hazırlanınca **doğrulama çağrısı** her soruyu yeniden çözer; şüpheli soru gerekçesiyle işaretlenir | ✅ kaynaklı | ✅ genel bilgi |
 | Kart hazırla | Kavram ↔ tanım kartları | ✅ kaynaklı | ✅ genel bilgi |
 | Zayıf konularım | Çözülen bütün sınavlardan konu konu başarı; zayıf konudan tek tıkla yeni sınav (model çağrısı yok, kodla hesaplanır) | ✅ | ✅ |
@@ -22,7 +22,7 @@ Kendi ders notlarından çalışan üniversite öğrencileri için, PDF'ten **sa
 
 **Doğrulama çağrısı** (`features/verify.py`): sınav hazırlandıktan sonra 10 soru tek bir ek çağrıyla denetçiye gönderilir; denetçi doğru cevabı kendisi bulur, işaretlenenle karşılaştırır, iki doğru şık ya da belirsiz soru gibi sorunları yakalar. Şüpheli soru silinmez, gerekçesiyle gösterilir ve zayıf konu raporuna katılmaz; doğrulama başarısız olursa sınav "doğrulanamadı" notuyla gösterilir.
 
-Belge seçiliyken sınav, kart, Cornell notu ve zihin haritasının **en az %60'ı belgeye dayanır** ve sayfa kaynağı gösterir (kodla denetlenir: `features/grounding.py`); model konuyu daha iyi öğretmek için örnek, uygulama ve bağlam da ekler. Belgeye dayanmayan her öğe **"Model bilgisi · kontrol et"** etiketiyle gösterilir. Hazırlanan materyaller sağdaki **Materyallerim**'de türlerine göre gruplanır (Özetler, Sınavlar, Kartlar, Cornell, Haritalar, Planlar); grup açılınca konular listelenir, tıklanan materyal pencerede açılır.
+Belge seçiliyken sınav, kart, Cornell notu ve zihin haritasının **en az %60'ı belgeye dayanır** ve sayfa kaynağı gösterir (kodla denetlenir: `features/grounding.py`); model konuyu daha iyi öğretmek için örnek, uygulama ve bağlam da ekler. Belgeye dayanmayan her öğe **"Model bilgisi · kontrol et"** etiketiyle gösterilir. Hazırlanan materyaller sağdaki **Materyallerim**'de türlerine göre gruplanır (Özetler, Sınavlar, Kartlar, Cornell, Haritalar, Planlar); grup açılınca konular listelenir, tıklanan materyal pencerede açılır. Her çıktı (özet, sınav, kartlar, Cornell notu, zihin haritası, plan) üretilince kaydırılabilir bir pencerede açılır ve pencereden **PDF olarak indirilebilir**; sınav PDF'inde cevap anahtarı ayrı sayfadadır. PDF üretimi model çağırmaz, maliyeti sıfırdır.
 
 ## Bağlantılar ve durum
 
