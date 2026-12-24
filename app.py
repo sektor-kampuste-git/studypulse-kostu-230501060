@@ -301,11 +301,14 @@ def show_output() -> None:
     """Son hazırlanan çıktıyı türüne göre gösterir."""
     kind, data, n = ss.output
     if kind == "summary":
-        summary = Summary.model_validate(data)
+        if "item" not in data:  # eski oturumdan kalan çıktı
+            return
         with st.container(border=True):
-            render_summary(summary)
-        st.download_button("PDF olarak indir", data=summary_to_pdf(summary),
-                           file_name="studypulse-ozet.pdf", mime="application/pdf")
+            st.markdown(f'<div class="sp-panel">{html.escape(data["title"])}</div>'
+                        '<div class="sp-small">Özet pencerede açıldı; Materyallerim\'de de duruyor.</div>',
+                        unsafe_allow_html=True)
+            if st.button("Özeti aç", type="primary", key=f"open-{data['item']}"):
+                material_dialog(data["item"])
     elif kind == "quiz":
         run = ss.get("quiz_runs", {}).get(data.get("run"))
         if run is None:  # eski oturumdan kalan çıktı
@@ -411,8 +414,8 @@ def run_action(action: str, topic: str, exam=None) -> None:
     with st.spinner("Hazırlanıyor..."), ss.tracer.trace(action, topic):
         if action == "summary":
             result, _ = service.summarize(topic)
-            data = result.value.model_dump(mode="json")
-            save("summary", f"Özet: {result.value.title}", data)
+            title = f"Özet: {result.value.title}"
+            data = {"item": save("summary", title, result.value.model_dump(mode="json")).id, "title": title}
         elif action == "quiz":
             draft, context = service.draft_quiz(topic)
             key = f"quizrun_{n}_{id(draft)}"
@@ -445,7 +448,7 @@ def run_action(action: str, topic: str, exam=None) -> None:
     ss.output_trace = ss.tracer.last.summary()
     if action == "quiz":  # NotebookLM gibi: sınav ve kartlar pencerede açılır
         quiz_dialog(data["run"])
-    elif action in ("flashcards", "mindmap"):
+    elif action in ("summary", "flashcards", "mindmap"):
         material_dialog(data["item"])
 
 
