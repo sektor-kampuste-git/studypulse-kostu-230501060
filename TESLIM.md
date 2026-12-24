@@ -27,12 +27,13 @@
 | RAG + hibrit arama + değerlendirme (H5) | Evet | `src/studypulse/rag/` (`keyword.py`: BM25 + RRF), `supabase/migrations/20261203b_sources.sql` (`match_chunks`), `evals/getirme_isabeti.py` | 13 soruda vektör, BM25 ve hibrit isabet@1 %92 (7 Ara); atıf doğrulaması %100 kodla |
 | Spec + AGENTS.md ile ajan destekli geliştirme (H6) | Evet | [`SPEC.md`](SPEC.md) (17 kabul kriteri → test), [`AGENTS.md`](AGENTS.md), commit geçmişi | 126 ağsız test; SPEC proje ortasında yazıldı (README'de belirtildi) |
 | Araç çağıran ajan + bütçe / MCP (H7) | Hayır (ders şartı "RAG veya araçlar"; RAG seçildi) | – | – |
-| Eval seti + CI + red team + tracing (H8) | Evet | `evals/evaller.json`, `evals/run_evals.py`, `evals/hakem.py`, `evals/kalibrasyon.py`, `evals/red_team.py`, `.github/workflows/`, `src/studypulse/tracing.py`, `scripts/iz_goster.py` | 42 vaka (15 zorlayıcı); Gemini 41/42 (15 Ara, ayrı hakemle), Groq 37/41; red team 12/12 + elle 4/4; hakem–insan κ 0,70 |
+| Eval seti + CI + red team + tracing (H8) | Evet | `evals/evaller.json`, `evals/run_evals.py`, `evals/hakem.py`, `evals/kalibrasyon.py`, `evals/red_team.py`, `.github/workflows/`, `src/studypulse/tracing.py`, `scripts/iz_goster.py` | 42 vaka (15 zorlayıcı); **CI'da 42/42** (24 Ara, GitHub Actions); Gemini 41/42 (15 Ara, ayrı hakemle), Groq 37/41; red team 12/12 + elle 4/4; hakem–insan κ 0,70 |
 | ROI + risk sınıfı + KVKK + insan onayı (H9) | Evet | `scripts/roi_hesapla.py`, `docs/roi_senaryo.json`, README "Güvenlik ve yönetişim", `docs/model_karti.md`, `docs/kullanim_senaryosu.md` §5, §7 | Geri ödeme < 1 ay (varsayımlarla; tasarruf öğrenci saatidir) |
 
 ## Değerlendirme sonuçları
 
 - Eval seti: 41 vaka (zorlayıcı: 14, demo girdisi: 5; 7 Ara'da kırılan red team saldırısıyla 42), kaynak: `evals/derlem/` (ekibin yazdığı anonim Türkçe ders notları), hakem: kural tabanlı + 10 vakada LLM hakem (insan etiketiyle kalibre), tarih: 7 Aralık 2026 → geçen: **Gemini 39/41, Groq 37/41** (demo 5/5); kalan vakalar düzeltilip yeniden koşuldu: 5/5
+- **CI'da (GitHub Actions, 24 Ara 2026):** uygulamanın ayarıyla (Groq ana, kart ve Cornell Gemini) **42/42**, zorlayıcı 15/15, demo 5/5; getirme isabet@1 %92; red team 12/12 (R09'da sağlayıcı isteği reddetti, geçerli R09 sonucu 15 Ara) · [koşu](https://github.com/sektor-kampuste-git/studypulse-kostu-230501060/actions/runs/51605889185)
 - Gemini koşusu, üreticiden ayrı hakemle (Groq `gpt-oss-120b`), 15 Ara 2026: **41/42**, zorlayıcı 15/15, demo 5/5; kalan A06 (kural eş anlamlıyı kaçırdı, hakem doğru buldu)
 - Şüpheli soru oranı (10 üretim, doğrulama çağrısı): **%10** (100 sorudan 10)
 - Hakem–insan uyumu: **%86** (22 cevabın 19'u), **Cohen κ 0,70** (13 Ara). İlk 10 cevapta κ 0'dı (hepsi doğruydu); hocanın geri bildirimiyle bilerek yanlış ve doğru yazılmış 12 cevaplık ek set kör etiketlendi. Anlaşmazlıklar: A12 (düzeltilen hakem hatası), K07 ve K10 (iki etiketleme farkı; ek setin yazılış niyetine göre hakem 12/12, insan 10/12)

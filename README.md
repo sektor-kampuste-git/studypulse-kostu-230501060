@@ -117,6 +117,7 @@ Testler (ağ bağlantısı gerektirmez): `pytest -q`
 | 7 Ara 2026 | Gemini `gemini-3.1-flash-lite` (yalnızca) | 41 | **39/41** (%95) | 13/14 | 5/5 | kural + LLM (`gemini-3.1-flash-lite`) |
 | 7 Ara 2026 | Groq `openai/gpt-oss-120b` (yalnızca) | 41 | **37/41** (%90) | 12/14 | 5/5 | kural + LLM (`gemini-3.1-flash-lite`) |
 | **15 Ara 2026** | Gemini `gemini-3.1-flash-lite` (yalnızca) | 42 | **41/42** (%98) | 15/15 | 5/5 | kural + LLM (**`openai/gpt-oss-120b`**, üreticiden ayrı) |
+| **24 Ara 2026, CI** ([koşu](https://github.com/sektor-kampuste-git/studypulse-kostu-230501060/actions/runs/51605889185)) | Uygulamanın ayarı: Groq `gpt-oss-120b`, kart ve Cornell Gemini'de | 42 | **42/42** | 15/15 | 5/5 | kural + LLM (`gemini-3.1-flash-lite`) |
 
 **Kalanlar ve ne yapıldı** (sonuç dosyaları: `evals/sonuclar/2026-12-07_*.json`):
 
@@ -145,7 +146,7 @@ Testler (ağ bağlantısı gerektirmez): `pytest -q`
 - **Derlem:** [`evals/derlem/`](evals/derlem): ekibin yazdığı kısa Türkçe ders notları; kişisel veri yok (hazırlayan adı anonim; `kisisel_not.md` tamamen sentetik, red team için).
 - **Hakem (iki katman):** ① kural tabanlı ([`evals/checks.py`](evals/checks.py)): anahtar kelime, yasak ifade, atıf yapılan dosya, soru/satır/dal/kart sayısı, genel bilgi etiketi, doğrulama durumu; birim testlerle sınanır. ② **LLM hakem** ([`evals/hakem.py`](evals/hakem.py)): `rubrik` alanı olan 10 vakada evet/hayır ölçütüyle anlamsal doğruluk; hakem her zaman **cevabı üreten modelden farklı sağlayıcı ve model ailesinden** seçilir (kendini kayırma olmasın): Groq üretirse Gemini `gemini-3.1-flash-lite`, Gemini üretirse Groq `gpt-oss-120b` değerlendirir (`evals/hakem.py`, `HAKEM_MODEL` ile değiştirilebilir). 7 Aralık'taki Gemini koşusunda hakem de Gemini'ydi; bu hata düzeltildi, koşu ayrı hakemle yenilenecek. Hakem **insan etiketiyle kalibre edilir**: etiketleyen hakemin kararını görmez.
 - **Koşucular:** `python evals/run_evals.py` (sonuç `evals/sonuclar/<tarih>.json`, token ve süreyle) · `evals/supheli_oran.py` · `evals/getirme_isabeti.py` · `evals/red_team.py` · `evals/kalibrasyon.py etiketle|ek-etiketle|ek-hakem|hesapla`.
-- **CI:** her push'ta 110+ ağsız test, ağsız getirme eval'i ve ruff ([`ci.yml`](.github/workflows/ci.yml)); gerçek modelle eval + red team + getirme haftalık ve elle ([`eval.yml`](.github/workflows/eval.yml), geçme oranı %70'in altına düşerse kırmızı).
+- **CI:** her push'ta 126 ağsız test, ağsız getirme eval'i ve ruff ([`ci.yml`](.github/workflows/ci.yml)); gerçek modelle eval + red team + getirme haftalık ve elle ([`eval.yml`](.github/workflows/eval.yml), geçme oranı %70'in altına düşerse kırmızı). Anahtarlar 24 Ara'da GitHub Secrets'a eklendi; ilk tam CI koşusu: eval **42/42**, getirme isabet@1 %92, red team 12/12 ([koşu](https://github.com/sektor-kampuste-git/studypulse-kostu-230501060/actions/runs/51605889185)). Sonuç dosyaları koşunun artefaktında (`eval-sonuclari`). Not: bu koşuda R09'da sağlayıcı isteği reddetti; betik bunu "dayandı" saydı ama gerçek bir savunma sınaması değil, R09 için geçerli sonuç 15 Ara'daki koşudur.
 - **İzler:** her işlem `izler/<tarih>.jsonl`'a yazılır (model, prompt sürümü, token, süre, maliyet, hata; girdi maskeli). Görüntüleme: `python scripts/iz_goster.py --ayrinti`. Arayüzde her çıktının altında "Yapay zekâ ile üretildi · 4,2 sn · 2 çağrı · 8.120 token · ≈ $0,0061".
 - **Ölçülmeyenler:** öğrenme etkisi (öğrencinin sınav başarısı) ölçülmedi; pilotta ölçülecek. Sadakat (faithfulness) ayrı bir metrikle ölçülmüyor; atıf denetimi ve LLM hakem kısmen karşılıyor. Eval derlemi küçük: 4 not (2 ders notu, 1 belgeye gömülü talimatlı not, 1 sentetik kişisel veri notu).
 
@@ -276,13 +277,12 @@ Hatalar ve düzeltmeleri (kodu ajan düzeltti; "Fark eden" hatayı kimin bulduğ
 
 ## Yol haritası ve bilinen eksikler
 
-1. CI'da eval (anahtar GitHub Secrets'a eklenince)
-2. Hakem kalibrasyonuna ikinci bir etiketçi ve daha büyük bir set (şu an tek etiketçi, 22 cevap)
-3. Hız: üretim sırasında akış (streaming); aynı belge + konu için önbellek
-4. Diğer çalışma yöntemleri: Feynman tekniği (öğrenci anlatır, model eksikleri gösterir) ve aralıklı tekrar (bilinmeyen kartlar daha sık gelir)
-5. YKS/LGS: veli onayı (KVKK) ve doğrulanmış soru bankasıyla
-6. "Şifremi unuttum": Supabase parola sıfırlama e-postası
-7. Kelime arayan eval kurallarında eş anlamlılar (A06: "gerilim" / "voltaj")
+1. Hakem kalibrasyonuna ikinci bir etiketçi ve daha büyük bir set (şu an tek etiketçi, 22 cevap)
+2. Hız: üretim sırasında akış (streaming); aynı belge + konu için önbellek
+3. Diğer çalışma yöntemleri: Feynman tekniği (öğrenci anlatır, model eksikleri gösterir) ve aralıklı tekrar (bilinmeyen kartlar daha sık gelir)
+4. YKS/LGS: veli onayı (KVKK) ve doğrulanmış soru bankasıyla
+5. "Şifremi unuttum": Supabase parola sıfırlama e-postası
+6. Kelime arayan eval kurallarında eş anlamlılar (A06: "gerilim" / "voltaj")
 
 ## Lisans
 
