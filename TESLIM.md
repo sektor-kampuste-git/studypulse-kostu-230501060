@@ -57,7 +57,7 @@
 - Araçlar: Claude (geliştirme ajanı); uygulama içinde Groq `gpt-oss-120b` (ana) ve Gemini (yedek, kart, Cornell, gömme); eval hakemi her zaman üreticinin diğer sağlayıcısı
 - Ajanın yazdığı: kod, testler, doküman taslakları. Commit'lerde Claude ortak yazar olarak görünür.
 - Aybüke'nin elle yaptığı: ürün ve tasarım kararları; Supabase kurulumu ve SQL dosyaları; API anahtarları ve `.env`; bağlantı testleri; bütün ölçümlerin (iki sağlayıcıyla eval, red team, şüpheli soru, getirme) kendi makinesinde koşulması; hakem kalibrasyonu için insan etiketleri; Streamlit Cloud deploy'u ve repo ayarları; her özelliğin elle denenmesi.
-- Hataları kim buldu: README "Ne bozuldu" tablosundaki 19 hatanın 12'sini Aybüke uygulamayı denerken kendisi fark etti, 2'si onun koştuğu ölçümlerde, 3'ü hocanın geri bildiriminde çıktı; "Fark eden" sütunu her satırı ayrı gösterir.
+- Hataları kim buldu: README "Ne bozuldu" tablosundaki 21 hatanın 14'ünü Aybüke uygulamayı denerken kendisi fark etti, 2'si onun koştuğu ölçümlerde, 3'ü hocanın geri bildiriminde çıktı; "Fark eden" sütunu her satırı ayrı gösterir.
 - Ajanın en az bir hatası ve düzeltmemiz: Claude'un önerdiği `gemini-2.5-flash` modeli 404 verdi; form anahtarı çakışması giriş ekranını açılmaz yaptı; bir commit'e başlığıyla ilgisiz dosya silmeleri girdi; README'de olmayan bir arayüz bildirimi "var" diye yazıldı. Hepsi README tablosunda.
 
 ## Bilinen eksikler ve sonraki adım
