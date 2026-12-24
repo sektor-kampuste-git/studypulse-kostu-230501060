@@ -27,7 +27,7 @@ class _Resp:
 
 
 def _embedder(monkeypatch, outcomes):
-    settings = Settings.from_env({"LLM_API_KEY": "a", "LLM_MODEL": "m", "EMBEDDING_MODEL": "e"})
+    settings = Settings.from_env({"LLM_BASE_URL": "https://x/v1", "LLM_API_KEY": "a", "LLM_MODEL": "m", "EMBEDDING_MODEL": "e"})
     waits: list[float] = []
     emb = OpenAICompatibleEmbedder(settings, sleep=waits.append)
     calls = iter(outcomes)
