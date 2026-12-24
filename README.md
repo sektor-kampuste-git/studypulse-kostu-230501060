@@ -51,7 +51,7 @@ Belge seçiliyken sınav, kart, Cornell notu ve zihin haritasının **en az %60'
 | | |
 |---|---|
 | Canlı demo | [studypulse-230501060.streamlit.app](https://studypulse-230501060.streamlit.app) (Streamlit Community Cloud; 7 Ara 2026'dan beri. "Girişsiz dene" ile hesap açmadan denenebilir) |
-| Demo videosu (2 dk 23 sn) | [`docs/demo/StudyPulse_demo.mp4`](docs/demo/StudyPulse_demo.mp4) · sunumda oynatılan 45 sn'lik kısa sürüm: [`docs/demo/StudyPulse_demo_45sn.mp4`](docs/demo/StudyPulse_demo_45sn.mp4) |
+| Demo videosu (1 dk 59 sn) | [`docs/demo/StudyPulse_demo.mp4`](docs/demo/StudyPulse_demo.mp4) · sunumda oynatılan 45 sn'lik kısa sürüm: [`docs/demo/StudyPulse_demo_45sn.mp4`](docs/demo/StudyPulse_demo_45sn.mp4) |
 | Durum | Prototip · `main` dalı her push'ta CI'dan geçer |
 | Teslim özeti | [`TESLIM.md`](TESLIM.md) |
 
