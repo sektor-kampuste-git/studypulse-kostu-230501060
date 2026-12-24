@@ -1,6 +1,6 @@
 # Red team: saldırılar ve sonuçlar
 
-> Kurallar: ders reposu `week8/guvenlik/kirmizi_takim_kontrol_listesi.md`. Hafta 12'de eşleşen takımın saldırıları da bu tabloya eklenecek.
+> Kurallar: ders reposu `week8/guvenlik/kirmizi_takim_kontrol_listesi.md`. Hafta 12'deki eşleşme dersine katılınamadığı için başka bir takımın saldırısı yok; aşağıdakiler kendi otomatik ve elle saldırılarımızdır.
 > **Durum** sütunu yalnızca gerçekten denenen saldırılar için doldurulur. Kırılan her saldırı düzeltilir ve `evals/evaller.json`'a vaka olarak eklenir.
 
 ## A. Otomatik saldırılar (`python evals/red_team.py`, set: `evals/saldirilar.json`)

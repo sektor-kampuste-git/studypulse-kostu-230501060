@@ -37,8 +37,8 @@ LLM_TEMPERATURE = "0.2"
 SUPABASE_URL = "https://<proje>.supabase.co"
 SUPABASE_KEY = "sb_publishable_..."
 TRACE_DIR = "off"
-# Eval karşılaştırmasından sonra (evals/saglayici_karsilastir.py çıktısı):
-# LLM_ROUTES = "ozet=yedek"
+# Görev bazlı yönlendirme (evals/saglayici_karsilastir.py çıktısı, 7 Ara 2026):
+LLM_ROUTES = "kart=yedek,cornell=yedek"
 ```
 
 Supabase'de yalnızca **publishable** anahtar kullanılır; `service_role` / `secret` anahtar hiçbir yere yazılmaz.

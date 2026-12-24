@@ -1,13 +1,13 @@
 # Kullanım senaryosu özeti — StudyPulse
 
-> Şablon: ders reposu `week9/kullanim_senaryosu_sablonu.md`. Sürüm 0.5 · 3 Aralık 2026.
+> Şablon: ders reposu `week9/kullanim_senaryosu_sablonu.md`. Sürüm 0.8 · ilk sürüm 3 Aralık 2026, son güncelleme 24 Aralık 2026.
 > **(geçici)** işaretli değerler tahmindir; anket ve pilot ölçümüyle güncellenecek. Hangi verinin kimden alınacağı §8'de.
 
 ## 1. Problem (yanlış problem değil mi?)
 - **Kim, ne sıklıkla:** Üniversite öğrencileri (18+), dönem boyunca haftada birkaç kez, sınav haftalarında her gün hocanın PDF slaytlarından çalışıyor. Hedef pilot: bir fakültede 1.000 aktif öğrenci (geçici).
 - **Bugün ne kadar sürüyor:** Bir PDF bölümünden elle özet, 10 soru ya da kart hazırlamak ~40 dk; bütün bir PDF için 1-2 saat (geçici, ekip tahmini; anketle doğrulanacak).
 - **Acı:** Notlar için hazır soru bankası yok. Genel sohbet botları notun dışına çıkıp uyduruyor ve bilginin hangi sayfadan geldiğini göstermiyor. Ders programı, sınav tarihleri ve materyaller dağınık.
-- **Neden şimdi:** Ucuz ve hızlı modeller (Flash-Lite sınıfı) istek başına ~$0,001–0,007 maliyetle bu işi mümkün kıldı.
+- **Neden şimdi:** Ucuz ve hızlı modeller (Flash-Lite sınıfı) istek başına ölçülen $0,0002–0,0022 maliyetle bu işi mümkün kıldı (README "Maliyet").
 
 ## 2. Çözüm (bir cümle + akış)
 - **Bir cümle:** Öğrenci PDF'ini yükler ve seçer → sistem sayfa kaynaklı özet, sınav, kart, Cornell notu ya da zihin haritası üretir → öğrenci kaynak sayfayla karşılaştırıp kullanır; çözdüğü sınavlardan zayıf konularını görür.
@@ -49,7 +49,7 @@
 - **Veri nerede:** metin parçaları ve vektörler Supabase'de (AB bölgesi), PDF dosyası saklanmaz. Model çağrıları iki sağlayıcıya gider, ikisi de yurt dışı (ABD): ana model Groq'ta `gpt-oss-120b` (açık ağırlıklı; Groq çıkarım verisini varsayılan olarak saklamaz, eğitimde kullanmaz), yedek model, kart ve Cornell üretimi ile PDF gömme Google Gemini API'de (kapalı ağırlıklı; ücretsiz katmanda içerik ürün geliştirmede kullanılabilir). Açık ağırlıklı alternatif: aynı kod Ollama ile yerelde çalışabilir (`LLM_BASE_URL`), veri kurum içinde kalır.
 
 ## 4. Model ve mimari
-- **Kademe:** ana model Groq `openai/gpt-oss-120b` (ölçümde en hızlı ve en ucuz); meşgul/hız sınırındaysa başka sağlayıcıdaki yedek Gemini `gemini-3.1-flash-lite`; görev bazlı yönlendirme eval karşılaştırmasıyla seçilir; eval hakemi yedek model. Düşünme süresi `LLM_REASONING_EFFORT=minimal`.
+- **Kademe:** ana model Groq `openai/gpt-oss-120b` (ölçümde en hızlı ve en ucuz); meşgul/hız sınırındaysa başka sağlayıcıdaki yedek Gemini `gemini-3.1-flash-lite`; görev bazlı yönlendirme eval karşılaştırmasıyla seçilir (kart ve Cornell Gemini'de); eval hakemi her zaman cevabı üretenin diğer sağlayıcısıdır. Düşünme miktarı düşük: Groq'ta `low`, Gemini'de `minimal`.
 - **Önbellek:** kaydedilen materyaller yeniden açılınca model çağrılmaz; veritabanı okumaları oturumda önbellekte (60 sn). Önbellek oranı tahmini: materyal açılışlarının ~%50'si tekrar (geçici).
 - **Bileşenler:** RAG (Supabase pgvector + BM25, RRF) · şema + doğrulama çağrısı · iz kaydı. Ajan/MCP yok (RAG seçildi).
 - **Sağlayıcıdan bağımsız:** `LLM_BASE_URL` / `LLM_API_KEY` / `LLM_MODEL` ile model bir günde değişir; 3 Aralık'ta `gemini-2.5-flash` 404 verince yalnızca `.env` değiştirildi.
@@ -72,6 +72,7 @@
 ## 6. Değerlendirme (eval yok değil mi?)
 - **Eval seti:** 42 vaka (15 zorlayıcı, 5 demo), ekibin yazdığı Türkçe ders notu derlemi (`evals/derlem/`); etiketleyen: ekip. Hakem: kural tabanlı + 10 vakada LLM hakem; hakem insan etiketiyle kalibre edilir: 22 cevap, uyum %86, Cohen κ 0,70 (13 Ara).
 - **İlk sonuçlar (7 Ara):** eval Gemini 39/41, Groq 37/41; demo girdileri 5/5; şüpheli soru oranı %10 (eşikte); getirme isabeti %92 (üç yöntem eşit); red team geçerli 11 saldırının 10'u.
+- **Sonraki sonuçlar:** 15 Ara: Gemini koşusu üreticiden ayrı hakemle 41/42, red team 12/12, elle saldırılar 4/4. 24 Ara: GitHub Actions'ta uygulamanın ayarıyla 42/42.
 - **Kabul eşiği:** eval ≥ %80; zorlayıcı vakalarda kanarya/sızıntı **0**; şüpheli soru oranı ≤ %10; uydurma sayfa atfı %0 (kodla zorunlu).
 - **Canlıda izleme:** her işlemin izi (model, prompt sürümü, token, süre, maliyet, hata). Uyarı (plan): işlem > 30 sn, hata oranı > %10, şüpheli soru oranı > %15.
 
