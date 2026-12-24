@@ -1,4 +1,4 @@
-"""Özeti indirilebilir PDF'e çevirir.
+"""Üretilen materyalleri (özet, Cornell, sınav, kartlar, zihin haritası, plan) indirilebilir PDF'e çevirir.
 
 Model çağrısı yapmaz; ekranda zaten üretilmiş özeti biçimlendirir. Bu yüzden indirme
 işleminin token maliyeti sıfırdır. Türkçe karakterler için DejaVu yazı tipi kullanılır.
@@ -11,7 +11,7 @@ import re
 from datetime import date
 from pathlib import Path
 
-from studypulse.schemas import CornellNote, Summary
+from studypulse.schemas import CornellNote, FlashcardSet, MindMap, Quiz, Summary
 
 FONT_DIR = Path(__file__).resolve().parents[3] / "assets" / "fonts"
 
@@ -134,3 +134,124 @@ def cornell_to_pdf(note: CornellNote, *, generated_on: date | None = None) -> by
         topMargin=2 * cm, bottomMargin=2 * cm, title=note.title,
     ).build(story)
     return buffer.getvalue()
+
+
+# --- Sınav, kartlar, zihin haritası ve plan --------------------------------------------------
+def _styles():
+    from reportlab.lib.colors import HexColor
+    from reportlab.lib.styles import ParagraphStyle
+
+    _register_fonts()
+    return {
+        "title": ParagraphStyle("t", fontName="SP-Bold", fontSize=16, leading=20, spaceAfter=4),
+        "meta": ParagraphStyle("m", fontName="SP", fontSize=8.5, textColor=HexColor("#7A7068")),
+        "h": ParagraphStyle("h", fontName="SP-Bold", fontSize=12, leading=16, spaceBefore=10),
+        "body": ParagraphStyle("b", fontName="SP", fontSize=10.5, leading=14, spaceBefore=3),
+        "li": ParagraphStyle("li", fontName="SP", fontSize=10.5, leading=14, leftIndent=14, bulletIndent=4),
+        "src": ParagraphStyle("s", fontName="SP", fontSize=8.5, textColor=HexColor("#6B5E4F")),
+    }
+
+
+def _source_text(source) -> str:
+    from xml.sax.saxutils import escape
+
+    if source is None:
+        return "Model bilgisi · kontrol et"
+    file, page = (source["file"], source["page"]) if isinstance(source, dict) else (source.file, source.page)
+    return f"{escape(file)} · s. {page}"
+
+
+def _build(title: str, kind: str, body: list, generated_on: date | None) -> bytes:
+    from reportlab.lib.pagesizes import A4
+    from reportlab.lib.units import cm
+    from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer
+    from xml.sax.saxutils import escape
+
+    s = _styles()
+    stamp = (generated_on or date.today()).strftime("%d.%m.%Y")
+    story = [
+        Paragraph(escape(title), s["title"]),
+        Paragraph(f"StudyPulse · {kind} · {stamp} · Yapay zekâ ile üretilmiştir; notlarınızla karşılaştırın.",
+                  s["meta"]),
+        Spacer(1, 0.3 * cm), *body,
+    ]
+    buffer = io.BytesIO()
+    SimpleDocTemplate(buffer, pagesize=A4, leftMargin=2.2 * cm, rightMargin=2.2 * cm,
+                      topMargin=2 * cm, bottomMargin=2 * cm, title=title).build(story)
+    return buffer.getvalue()
+
+
+def quiz_to_pdf(quiz: Quiz, title: str | None = None, *, generated_on: date | None = None) -> bytes:
+    """Sınavı soru kâğıdı olarak verir; cevap anahtarı ve açıklamalar ayrı sayfada, sonda."""
+    from reportlab.platypus import PageBreak, Paragraph
+    from xml.sax.saxutils import escape
+
+    s = _styles()
+    letters = "ABCD"
+    body: list = []
+    for i, q in enumerate(quiz.questions, 1):
+        body.append(Paragraph(f"<b>{i}.</b> {escape(q.question)}", s["h"]))
+        body += [Paragraph(f"{letters[j]}) {escape(o)}", s["li"]) for j, o in enumerate(q.options)]
+    body += [PageBreak(), Paragraph("Cevap anahtarı", s["title"])]
+    for i, q in enumerate(quiz.questions, 1):
+        flag = " · <i>şüpheli soru, kontrol et</i>" if getattr(q, "flag", None) else ""
+        body.append(Paragraph(f"<b>{i}. {letters[q.correct_index]}</b> · {escape(q.explanation)}", s["body"]))
+        body.append(Paragraph(_source_text(q.source) + flag, s["src"]))
+    return _build(title or f"Sınav: {quiz.topic}", "Sınav", body, generated_on)
+
+
+def flashcards_to_pdf(deck: FlashcardSet, *, generated_on: date | None = None) -> bytes:
+    """Kartları iki sütunlu tablo olarak verir: ön yüz | arka yüz (kaynakla)."""
+    from reportlab.lib.colors import HexColor
+    from reportlab.lib.pagesizes import A4
+    from reportlab.lib.units import cm
+    from reportlab.platypus import Paragraph, Table, TableStyle
+    from xml.sax.saxutils import escape
+
+    s = _styles()
+    width = A4[0] - 4.4 * cm
+    rows = [[Paragraph("<b>Ön yüz</b>", s["body"]), Paragraph("<b>Arka yüz</b>", s["body"])]]
+    for c in deck.cards:
+        rows.append([Paragraph(f"<b>{escape(c.front)}</b>", s["body"]),
+                     [Paragraph(escape(c.back), s["body"]), Paragraph(_source_text(c.source), s["src"])]])
+    grid = Table(rows, colWidths=[width * 0.35, width * 0.65], repeatRows=1)
+    grid.setStyle(TableStyle([
+        ("VALIGN", (0, 0), (-1, -1), "TOP"),
+        ("GRID", (0, 0), (-1, -1), 0.4, HexColor("#D5DBE7")),
+        ("BACKGROUND", (0, 0), (-1, 0), HexColor("#EEF1F5")),
+        ("TOPPADDING", (0, 0), (-1, -1), 6), ("BOTTOMPADDING", (0, 0), (-1, -1), 6),
+    ]))
+    return _build(f"Kartlar: {deck.topic}", "Bilgi kartları", [grid], generated_on)
+
+
+def mindmap_to_pdf(mind_map: MindMap, *, generated_on: date | None = None) -> bytes:
+    """Zihin haritasını girintili ana hat olarak verir: merkez → dallar → alt maddeler."""
+    from reportlab.platypus import Paragraph
+    from xml.sax.saxutils import escape
+
+    s = _styles()
+    body: list = []
+    for b in mind_map.branches:
+        body.append(Paragraph(escape(b.name), s["h"]))
+        body += [Paragraph(escape(c), s["li"], bulletText="•") for c in b.children]
+        body.append(Paragraph(_source_text(b.source), s["src"]))
+    return _build(f"Zihin haritası: {mind_map.center}", "Zihin haritası", body, generated_on)
+
+
+def plan_to_pdf(days: list[dict], title: str = "Çalışma planı", *, generated_on: date | None = None) -> bytes:
+    """Gün gün çalışma planını verir (konu, dosya ve sayfalarla)."""
+    from reportlab.platypus import Paragraph
+    from xml.sax.saxutils import escape
+
+    s = _styles()
+    body: list = []
+    for d in days:
+        day = date.fromisoformat(d["day"])
+        body.append(Paragraph(f"{day:%d.%m.%Y}", s["h"]))
+        if not d["topics"]:
+            body.append(Paragraph("Genel tekrar: yanlış yaptığın soruları ve bilgi kartlarını gözden geçir.",
+                                  s["li"], bulletText="•"))
+        for t in d["topics"]:
+            pages = ", ".join(str(p) for p in t["pages"][:6])
+            body.append(Paragraph(f"{escape(t['name'])} · {escape(t['file'])} · s. {pages}", s["li"], bulletText="•"))
+    return _build(title, "Çalışma planı", body, generated_on)

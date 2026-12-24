@@ -27,12 +27,14 @@ sys.path.insert(0, str(ROOT))
 from studypulse.auth import AuthError, AuthService  # noqa: E402
 from studypulse.config import ConfigError, Settings  # noqa: E402
 from studypulse.features.english import LEVELS  # noqa: E402
-from studypulse.features.export import cornell_to_pdf, summary_to_pdf  # noqa: E402
+from studypulse.features.export import (  # noqa: E402
+    cornell_to_pdf, flashcards_to_pdf, mindmap_to_pdf, plan_to_pdf, quiz_to_pdf, summary_to_pdf,
+)
 from studypulse.features.summary import NotEnoughContextError  # noqa: E402
 from studypulse.llm import ProviderError, StructuredOutputError  # noqa: E402
 from studypulse.llm.openai_compat import build_router  # noqa: E402
 from studypulse.rag import OpenAICompatibleEmbedder  # noqa: E402
-from studypulse.schemas import CornellNote, MindMap, Quiz, Summary  # noqa: E402
+from studypulse.schemas import CornellNote, FlashcardSet, MindMap, Quiz, Summary  # noqa: E402
 from studypulse.service import StudyService  # noqa: E402
 from studypulse.storage import EXAM_KINDS, WEEKDAYS, InMemoryRepository, today_tr  # noqa: E402
 from studypulse.storage.cache import CachingRepository  # noqa: E402
@@ -297,19 +299,15 @@ def save(kind: str, title: str, payload: dict):
 
 
 # --- Çalışma alanı: belge + eylemler ---------------------------------------------------
+OPEN_LABELS = {"summary": ("Özeti aç", "Özet"), "flashcards": ("Kartları aç", "Kartlar"),
+               "mindmap": ("Haritayı aç", "Zihin haritası"), "cornell": ("Cornell notunu aç", "Cornell notu"),
+               "plan": ("Planı aç", "Çalışma planı")}
+
+
 def show_output() -> None:
-    """Son hazırlanan çıktıyı türüne göre gösterir."""
+    """Son hazırlanan çıktının kartı: her çıktı pencerede açılır, buradan yeniden açılabilir."""
     kind, data, n = ss.output
-    if kind == "summary":
-        if "item" not in data:  # eski oturumdan kalan çıktı
-            return
-        with st.container(border=True):
-            st.markdown(f'<div class="sp-panel">{html.escape(data["title"])}</div>'
-                        '<div class="sp-small">Özet pencerede açıldı; Materyallerim\'de de duruyor.</div>',
-                        unsafe_allow_html=True)
-            if st.button("Özeti aç", type="primary", key=f"open-{data['item']}"):
-                material_dialog(data["item"])
-    elif kind == "quiz":
+    if kind == "quiz":
         run = ss.get("quiz_runs", {}).get(data.get("run"))
         if run is None:  # eski oturumdan kalan çıktı
             return
@@ -319,27 +317,16 @@ def show_output() -> None:
                         "çözünce sonuç <b>Zayıf konularım</b>'a eklenir.</div>", unsafe_allow_html=True)
             if st.button("Sınavı aç", type="primary", key=f"open-{data['run']}"):
                 quiz_dialog(data["run"])
-    elif kind == "flashcards":
-        with st.container(border=True):
-            st.markdown(f'<div class="sp-panel">{html.escape(data["title"])}</div>'
-                        '<div class="sp-small">Kartlar pencerede açıldı; Materyallerim\'de de duruyor.</div>',
-                        unsafe_allow_html=True)
-            if st.button("Kartları aç", type="primary", key=f"open-{data['item']}"):
-                material_dialog(data["item"])
-    elif kind == "plan":
-        render_plan(data["days"], today)
-    elif kind == "cornell":
-        note = CornellNote.model_validate(data)
-        render_cornell(data)
-        st.download_button("PDF olarak indir (yazdırılabilir Cornell sayfası)", data=cornell_to_pdf(note),
-                           file_name="studypulse-cornell.pdf", mime="application/pdf")
-    elif kind == "mindmap":
-        with st.container(border=True):
-            st.markdown(f'<div class="sp-panel">{html.escape(data["title"])}</div>'
-                        '<div class="sp-small">Zihin haritası pencerede açıldı; Materyallerim\'de de duruyor.</div>',
-                        unsafe_allow_html=True)
-            if st.button("Haritayı aç", type="primary", key=f"open-{data['item']}"):
-                material_dialog(data["item"])
+        return
+    if kind not in OPEN_LABELS or "item" not in data:  # eski oturumdan kalan çıktı
+        return
+    button, name = OPEN_LABELS[kind]
+    with st.container(border=True):
+        st.markdown(f'<div class="sp-panel">{html.escape(data["title"])}</div>'
+                    f'<div class="sp-small">{name} pencerede açıldı; Materyallerim\'de de duruyor ve '
+                    "pencereden PDF olarak indirilebilir.</div>", unsafe_allow_html=True)
+        if st.button(button, type="primary", key=f"open-{data['item']}"):
+            material_dialog(data["item"])
 
 
 def record_once(run_key: str, quiz: Quiz, choices: list, doc_key: str | None, course_id: str | None = None) -> None:
@@ -392,6 +379,8 @@ def quiz_dialog(key: str) -> None:
     else:
         st.markdown(verification_note(quiz), unsafe_allow_html=True)
     name = f"{key}_{run.get('round', 0)}"
+    if run.get("item"):  # doğrulama bitip kaydedildiyse (şüpheli sorular işaretli) indirilebilir
+        pdf_button(lambda: quiz_to_pdf(quiz, run["title"]), "sinav", key)
     choices = quiz_stepper(name, "Sınav", quiz.questions, scope="fragment")
     if choices is not None:
         if not run.get("item"):
@@ -433,22 +422,23 @@ def run_action(action: str, topic: str, exam=None) -> None:
             data = {"item": save("flashcards", title, deck.model_dump(mode="json")).id, "title": title}
         elif action == "cornell":
             note = service.cornell(topic).value
-            data = note.model_dump(mode="json")
-            save("cornell", f"Cornell: {note.title}", data)
+            title = f"Cornell: {note.title}"
+            data = {"item": save("cornell", title, note.model_dump(mode="json")).id, "title": title}
         elif action == "mindmap":
             mind_map = service.mind_map(topic).value
             title = f"Harita: {mind_map.center}"
             data = {"item": save("mindmap", title, mind_map.model_dump(mode="json")).id, "title": title}
         else:  # plan
             _, days = service.study_plan(repo, repo_course(doc.course_id), exam, today, [doc.file])
-            data = {"days": [{"day": d.day.isoformat(), "review": d.review,
-                              "topics": [t.model_dump(mode="json") for t in d.topics]} for d in days]}
-            save("plan", f"Plan: {course_names.get(exam.course_id, '')} {exam.kind} · {doc.file}", data)
+            days_json = [{"day": d.day.isoformat(), "review": d.review,
+                          "topics": [t.model_dump(mode="json") for t in d.topics]} for d in days]
+            title = f"Plan: {course_names.get(exam.course_id, '')} {exam.kind} · {doc.file}"
+            data = {"item": save("plan", title, {"days": days_json}).id, "title": title}
     ss.output, ss.output_n = (action, data, n), n
     ss.output_trace = ss.tracer.last.summary()
-    if action == "quiz":  # NotebookLM gibi: sınav ve kartlar pencerede açılır
+    if action == "quiz":  # NotebookLM gibi: her çıktı kaydırılabilir pencerede açılır
         quiz_dialog(data["run"])
-    elif action in ("summary", "flashcards", "mindmap"):
+    elif action in ("summary", "flashcards", "mindmap", "cornell", "plan"):
         material_dialog(data["item"])
 
 
@@ -668,6 +658,20 @@ def timetable_dialog() -> None:
         st.rerun()
 
 
+def pdf_button(make, name: str, key: str) -> None:
+    """Penceredeki materyalin PDF indirme düğmesi (model çağrısı yok, maliyet sıfır).
+
+    ``make`` PDF'i üreten işlevdir; eski biçimli bir kayıt PDF'e çevrilemezse düğme gösterilmez,
+    pencere yine açılır.
+    """
+    try:
+        data = make()
+    except Exception:  # noqa: BLE001 - eski kayıt biçimi; materyalin kendisi gösterilmeye devam eder
+        return
+    st.download_button("PDF olarak indir", data=data, file_name=f"studypulse-{name}.pdf",
+                       mime="application/pdf", key=f"pdf-{name}-{key}")
+
+
 @st.dialog("Materyal", width="large")
 def material_dialog(item_id: str) -> None:
     """Kaydedilmiş özet, sınav, kart ya da planı pencere içinde açar."""
@@ -687,18 +691,23 @@ def material_dialog(item_id: str) -> None:
                            file_name="studypulse-ozet.pdf", mime="application/pdf")
     elif item.kind == "flashcards":
         render_flashcards(item.payload["cards"])
+        pdf_button(lambda: flashcards_to_pdf(FlashcardSet.model_validate(item.payload)), "kartlar", item.id)
     elif item.kind == "plan":
         render_plan(item.payload["days"], today)
+        pdf_button(lambda: plan_to_pdf(item.payload["days"], item.title), "plan", item.id)
     elif item.kind == "cornell":
         render_cornell(item.payload)
         st.download_button("PDF olarak indir", data=cornell_to_pdf(CornellNote.model_validate(item.payload)),
                            file_name="studypulse-cornell.pdf", mime="application/pdf")
     elif item.kind == "mindmap":
-        render_mind_map(MindMap.model_validate(item.payload).model_dump(mode="json"), height=620)
+        mind_map = MindMap.model_validate(item.payload)
+        render_mind_map(mind_map.model_dump(mode="json"), height=620)
+        pdf_button(lambda: mindmap_to_pdf(mind_map), "zihin-haritasi", item.id)
     elif item.kind == "quiz":
         quiz = Quiz.model_validate(item.payload["quiz"])
         name = f"dlg_{item.id}_{ss.get(f'dlg_round_{item.id}', 0)}"
         st.markdown(verification_note(quiz), unsafe_allow_html=True)
+        pdf_button(lambda: quiz_to_pdf(quiz, item.title), "sinav", item.id)
         choices = quiz_stepper(name, "Sınav", quiz.questions, scope="fragment")
         if choices is not None:
             record_once(name, quiz, choices, item.payload.get("doc_key"))
