@@ -11,6 +11,8 @@ __pycache__/
 venv/
 *.egg-info/
 .pytest_cache/
+.ruff_cache/
+.ipynb_checkpoints/
 
 # Kullanıcı yüklemeleri ve yerel veri
 data/uploads/

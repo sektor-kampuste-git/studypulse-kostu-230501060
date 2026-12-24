@@ -4,6 +4,28 @@
 
 Kendi ders notlarından çalışan üniversite öğrencileri için, PDF'ten **sayfa kaynaklı** özet, **doğrulanmış** sınav, bilgi kartı, Cornell notu ve zihin haritası hazırlayan, zayıf konuları gösteren; ders programı, sınav takvimi ve günlük İngilizce serisiyle dönem boyu kullanılan bir yapay zekâ çalışma asistanı.
 
+**Ders notundan quiz yapan diğer projelerden farkı**
+
+| Fark | Nasıl |
+|---|---|
+| Her bilginin sayfası var ve uydurma sayfa geçmez | Model yalnızca kendisine verilen sayfalara atıf yapabilir; başka sayfa yazarsa çıktı kodla reddedilip yeniden üretilir (`features/grounding.py`). Belgeye dayanmayan öğe "Model bilgisi · kontrol et" etiketi taşır |
+| Sınavın cevap anahtarı ikinci kez kontrol edilir | Sınav hazırlanınca her soru ayrı bir doğrulama çağrısıyla yeniden çözülür; iki doğru şıklı ya da yanlış anahtarlı soru gerekçesiyle "şüpheli" işaretlenir (ölçülen oran %10) |
+| Sınav bitince iş bitmiyor | Çözülen bütün sınavlardan konu konu başarı hesaplanır (model çağrısı yok, kodla); en zayıf konudan tek tıkla yeni sınav |
+| Tek PDF'ten beş çalışma yöntemi | Özet, sınav, bilgi kartı, Cornell notu, zihin haritası ve sınav tarihine göre çalışma planı; hepsi pencerede açılır, PDF olarak indirilir |
+| Model seçimi ölçümle | İki sağlayıcı (Groq ana, Gemini yedek); hangi görevin hangi modele gideceği 42 vakalık eval karşılaştırmasıyla seçildi |
+
+**Yapay zekâ hangi adımda ne yapar, ne yapmaz**
+
+| Adım | Kim yapar |
+|---|---|
+| Özet, soru ve çeldirici, kart, Cornell notu, zihin haritası yazmak; asistan cevabı | Dil modeli (Groq `gpt-oss-120b`; kart ve Cornell Gemini) |
+| Sınavdaki her sorunun doğruluğunu denetlemek | Dil modeli, ikinci çağrı |
+| PDF'i parçalara bölüp anlamsal arama için vektöre çevirmek | Gömme modeli (Gemini `gemini-embedding-001`) |
+| Hangi parçanın soruyla ilgili olduğunu bulmak (vektör + BM25) | Kod |
+| Atıf denetimi, belgeye dayanma oranı (≥ %60), soru sayısı, üstveri yasağı | Kod |
+| Zayıf konu hesabı, çalışma planının günleri, Pomodoro, ders programı, İngilizce serisi | Kod |
+| Bilgiyi doğru kabul edip kullanmak | Öğrenci: her öğenin kaynak sayfasını görür |
+
 | Özellik | Ne yapar | Belge seçiliyken | Belgesiz |
 |---|---|---|---|
 | Kitaplığım | PDF/TXT yükle ya da metin yapıştır; ders adı gerekmez, kalıcı saklanır | – | – |
