@@ -54,7 +54,7 @@ Belge seçiliyken sınav, kart, Cornell notu ve zihin haritasının **en az %60'
 | Demo videoları | **1 dk 59 sn'lik demo: [Google Drive'da izle](https://drive.google.com/file/d/1MT1STK8j2Q2RnwaH84YAc8fTwCraqG6D/view?usp=sharing)** · 45 sn'lik sunum sürümü: [Google Drive'da izle](https://drive.google.com/file/d/1YWMXuaE-8hob1BOEukK5LmY7OchZ1BYV/view?usp=sharing) · repodaki kopyalar: [`docs/demo/`](docs/demo/) |
 | Sunum (6 slayt, 3 dk) | [`docs/sunum.pdf`](docs/sunum.pdf) |
 | Durum | Prototip · `main` dalı her push'ta CI'dan geçer |
-| Teslim özeti | [`TESLIM.md`](TESLIM.md) |
+| Teslim özeti | [`TESLIM.md`](TESLIM.md) · PDF'i: [`TESLIM.pdf`](TESLIM.pdf) |
 
 ## Problem ve kullanıcı
 
