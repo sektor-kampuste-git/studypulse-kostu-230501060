@@ -53,7 +53,7 @@ Belge seçiliyken sınav, kart, Cornell notu ve zihin haritasının **en az %60'
 | Canlı demo | [studypulse-230501060.streamlit.app](https://studypulse-230501060.streamlit.app) (Streamlit Community Cloud; 7 Ara 2026'dan beri. "Girişsiz dene" ile hesap açmadan denenebilir) |
 | Demo videoları | **1 dk 59 sn'lik demo: [Google Drive'da izle](https://drive.google.com/file/d/1MT1STK8j2Q2RnwaH84YAc8fTwCraqG6D/view?usp=sharing)** · 45 sn'lik sunum sürümü: [Google Drive'da izle](https://drive.google.com/file/d/1YWMXuaE-8hob1BOEukK5LmY7OchZ1BYV/view?usp=sharing) · repodaki kopyalar: [`docs/demo/`](docs/demo/) |
 | Sunum (6 slayt, 3 dk) | [`docs/sunum.pdf`](docs/sunum.pdf) |
-| Durum | Prototip · `main` dalı her push'ta CI'dan geçer |
+| Durum | Prototip · son başarılı CI koşusu: **24 Aralık 2026, 20:38**, 133 test geçti ([koşu](https://github.com/sektor-kampuste-git/studypulse-kostu-230501060/actions/runs/51635656086)) · yerelde (Windows, Python 3.10.0): **133 passed**, 25 Aralık 2026 |
 | Teslim özeti | [`TESLIM.md`](TESLIM.md) · PDF'i: [`TESLIM.pdf`](TESLIM.pdf) |
 
 ## Problem ve kullanıcı
@@ -132,6 +132,8 @@ streamlit run app.py
 Veritabanı (isteğe bağlı; olmadan "Girişsiz dene" modu çalışır): Supabase'de bir proje aç, `supabase/migrations/` altındaki dört SQL dosyasını tarih sırasıyla SQL Editor'da çalıştır, `SUPABASE_URL` ve **publishable** anahtarı `.env`'e yaz. Authentication → Email → "Confirm email" prototipte kapalıdır.
 
 Testler (ağ bağlantısı gerektirmez): `pytest -q`
+
+Yerel sonuç (25 Aralık 2026, Windows, Python 3.10.0, temiz `.venv`): `133 passed in 29.85s`. Not: bu bilgisayarda pytest 9.2.0 Python 3.10.0 ile kendi içinde hata verdi (`'NodeId' object has no attribute '_str_cache'`), testler pytest 9.1.1 ile çalıştırıldı.
 
 ## Değerlendirme (eval)
 
